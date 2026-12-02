@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login | 929 Fire Rescue Volunteer and Radio Communication Incorporated</title>
+  <meta name="description" content="Sign in to the 929 content management portal.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0c0c0e">
+  <link rel="icon" type="image/png" href="/assets/img/logo-192.png">
+  <link rel="apple-touch-icon" href="/assets/img/header-344.png">
+  <link rel="stylesheet" href="/assets/css/style.css">
+  <link rel="stylesheet" href="/login/login.css">
+  <script>document.documentElement.classList.add("js");</script>
+</head>
+<body>
+  <div class="topbar">
+    <div class="wrap">
+      <span class="date-long" id="ph-date">Philippine Standard Time</span>
+      <span class="clock"><b>PHST</b> <time id="ph-time">--:--:--</time></span>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="/#top" aria-label="929 Fire Rescue Volunteer and Radio Communication Inc. – home">
+        <img src="/assets/img/logo-192.png" width="56" height="56" alt="929 Fire Rescue logo">
+        <span class="brand__text">
+          <span class="brand__name">929 Fire and Rescue Volunteer and Radio Communication Inc.</span>
+          <span class="brand__motto">“Save Lives and Properties”</span>
+        </span>
+      </a>
+      <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Open menu">
+        <span></span>
+      </button>
+      <nav class="nav" id="site-nav" aria-label="Main navigation">
+        <a href="/#about">About</a>
+        <a href="/#volunteer">Volunteer</a>
+        <a href="/#contact">Contact</a>
+        <a class="nav__login is-active" href="/login/" aria-current="page">Login</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="auth">
+      <div class="wrap">
+        <div class="auth-intro">
+          <span class="eyebrow">Authorized personnel</span>
+          <h1>929 <em>Content</em> Portal</h1>
+          <p>Sign in to publish articles, manage photo galleries, review visitor comments and monitor article ratings.</p>
+          <ul>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Publish and edit articles</li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Moderate comments</li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Track star ratings</li>
+          </ul>
+        </div>
+        <div class="auth-card">
+          <img class="logo" src="/assets/img/logo-192.png" alt="929 Fire Rescue logo" width="84" height="84">
+          <h1>Welcome back</h1>
+          <p class="sub">Sign in with your 929 account</p>
+          <form id="login-form" novalidate>
+            <div class="field">
+              <label for="email">Email</label>
+              <div class="control"><input id="email" name="email" type="email" autocomplete="username" placeholder="name@929fire.org" required autofocus></div>
+            </div>
+            <div class="field">
+              <label for="password">Password</label>
+              <div class="control">
+                <input id="password" name="password" type="password" autocomplete="current-password" placeholder="Your password" required>
+                <button class="toggle-pass" id="toggle-pass" type="button" aria-pressed="false">Show</button>
+              </div>
+            </div>
+            <p class="form-msg form-msg--err" id="login-msg" role="alert"></p>
+            <button class="btn btn--primary" type="submit">Sign In</button>
+          </form>
+          <a class="auth-back" href="/">← Back to website</a>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <img src="/assets/img/logo-192.png" width="72" height="72" loading="lazy" alt="929 Fire and Rescue logo">
+      <p class="org">929 Fire and Rescue Volunteer and Radio Communication Inc.</p>
+      <p class="motto">“Save Lives and Properties”</p>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="#top">Back to top</a>
+        <a href="/#about">About</a>
+        <a href="/#volunteer">Volunteer</a>
+        <a href="/#contact">Contact</a>
+        <a href="/app.html">Download App</a>
+      </nav>
+      <p class="copyright">© 2026 929 Fire and Rescue Volunteer and Radio Communication Incorporated. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <div class="cookie" id="cookie-banner" role="region" aria-label="Cookie consent" hidden>
+    <p class="cookie__text"><strong>We use cookies.</strong> We use cookies to keep this site working and to improve your experience. You can accept or decline them at any time in your browser. Read our <a href="/#cookie-policy">Cookie Policy</a>.</p>
+    <div class="cookie__actions">
+      <button class="btn btn--primary" type="button" data-cookie="accepted">Accept Cookies</button>
+      <button class="btn btn--ghost" type="button" data-cookie="declined">Don’t Accept</button>
+    </div>
+  </div>
+
+  <script src="/assets/js/main.js" defer></script>
+  <script type="module" src="/login/login.js"></script>
+</body>
+</html>

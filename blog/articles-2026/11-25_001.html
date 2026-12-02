@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!--
+    =====================================================================
+    ARTICLE TEMPLATE – HOW TO REUSE
+    1. Duplicate this file and rename it, e.g. fire-safety-seminar.html
+    2. Search for the "EDIT:" comments below and replace the content.
+    3. Replace the featured image with your own photo in assets/img/.
+    4. Everything else (header, footer, styling, cookie banner) updates
+       automatically from assets/css/style.css and assets/js/main.js.
+    =====================================================================
+  -->
+
+  <!-- EDIT: page title and search description -->
+  <title>001 | 929 Fire Rescue Volunteer and Radio Communication Incorporated</title>
+  <meta name="description" content="A short one or two sentence summary of the article, shown in search results and link previews.">
+  <meta property="og:title" content="Sample Article Title">
+  <meta property="og:description" content="A short one or two sentence summary of the article.">
+  <meta property="og:image" content="assets/img/community-02.jpg">
+  <meta name="theme-color" content="#0c0c0e">
+  <link rel="icon" type="image/png" href="assets/img/logo-192.png">
+  <link rel="apple-touch-icon" href="assets/img/header-344.png">
+  <link rel="stylesheet" href="assets/css/style.css">
+  <script>document.documentElement.classList.add("js");</script>
+  <style>
+    /* Article page visual treatment — matched to the 929 custom 404 page */
+    .article-hero {
+      min-height: 350px;
+      display: grid;
+      align-items: center;
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      padding: clamp(70px, 9vw, 112px) 0 clamp(88px, 10vw, 124px);
+      color: #fff;
+      background:
+        radial-gradient(ellipse at 50% 38%, rgba(238, 28, 20, .19), transparent 48%),
+        linear-gradient(180deg, var(--ink-2), var(--ink));
+    }
+    .article-hero::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      opacity: .12;
+      background-image:
+        linear-gradient(rgba(255,255,255,.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.08) 1px, transparent 1px);
+      background-size: 42px 42px;
+      mask-image: linear-gradient(to bottom, transparent, #000 25%, #000 75%, transparent);
+    }
+    .article-hero::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 12px;
+      background: repeating-linear-gradient(-45deg, var(--red) 0 16px, var(--ink) 16px 32px);
+    }
+    .article-wrap { width: min(100% - 40px, 980px); margin-inline: auto; }
+    .article-hero .article-wrap { text-align: center; }
+    .crumbs { color: rgba(255,255,255,.62); justify-content: center; }
+    .crumbs a { color: #fff; }
+    .article-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 16px;
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: 999px;
+      background: rgba(255,255,255,.07);
+      color: #fff;
+      font-size: .76rem;
+      font-weight: 800;
+      letter-spacing: .15em;
+      text-transform: uppercase;
+    }
+    .article-tag::before {
+      content: "";
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--red);
+      box-shadow: 0 0 16px rgba(238,28,20,.9);
+    }
+    .article-title {
+      max-width: 900px;
+      margin: 22px auto 24px;
+      color: #fff;
+      font-size: clamp(2.2rem, 6vw, 4.8rem);
+      line-height: 1.04;
+      font-weight: 900;
+      letter-spacing: -.055em;
+      text-wrap: balance;
+    }
+    .byline { color: rgba(255,255,255,.76); }
+    .byline .author { color: #ffffff;  }
+    .article-gallery { position: relative; z-index: 2; margin-top: -48px; }
+    .gallery-shell {
+      overflow: hidden;
+      border: 1px solid rgba(255,255,255,.1);
+      border-radius: 18px;
+      background: #111114;
+      box-shadow: 0 24px 70px rgba(0,0,0,.28);
+    }
+    .gallery-topline, .gallery-bottom {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 15px 20px;
+      color: rgba(255,255,255,.72);
+    }
+    .gallery-label {
+      color: #fff;
+      font-size: .72rem;
+      font-weight: 800;
+      letter-spacing: .17em;
+    }
+    .gallery-count { font-size: .78rem; font-variant-numeric: tabular-nums; }
+    .gallery-stage { position: relative; background: #080809; }
+    .gallery-slides { position: relative; }
+    .gallery-slide { display: none; margin: 0; }
+    .gallery-slide.is-active { display: block; animation: galleryFade .38s ease; }
+    .gallery-slide img {
+      display: block;
+      width: 100%;
+      height: clamp(250px, 55vw, 590px);
+      object-fit: cover;
+      object-position: center;
+    }
+    .gallery-slide figcaption {
+      padding: 12px 20px 15px;
+      color: rgba(255,255,255,.76);
+      font-size: .88rem;
+      background: #111114;
+    }
+    .gallery-arrow {
+      position: absolute;
+      z-index: 3;
+      top: 50%;
+      transform: translateY(-50%);
+      display: grid;
+      place-items: center;
+      width: 46px; height: 46px;
+      border: 1px solid rgba(255,255,255,.24);
+      border-radius: 50%;
+      color: #fff;
+      background: rgba(0,0,0,.58);
+      cursor: pointer;
+      transition: background .2s ease, transform .2s ease;
+    }
+    .gallery-arrow:hover { background: var(--red); }
+    .gallery-arrow:active { transform: translateY(-50%) scale(.94); }
+    .gallery-arrow svg {
+      width: 22px; height: 22px;
+      fill: none; stroke: currentColor;
+      stroke-width: 2; stroke-linecap: round; stroke-linejoin: round;
+    }
+    .gallery-prev { left: 18px; }
+    .gallery-next { right: 18px; }
+    .gallery-dots { display: flex; align-items: center; gap: 8px; }
+    .gallery-dot {
+      width: 8px; height: 8px; padding: 0;
+      border: 0; border-radius: 50%;
+      background: rgba(255,255,255,.35);
+      cursor: pointer;
+      transition: width .2s ease, background .2s ease;
+    }
+    .gallery-dot.is-active {
+      width: 24px; border-radius: 99px; background: var(--red);
+    }
+    .gallery-hint { color: rgba(255,255,255,.52); font-size: .76rem; }
+    .article-body { padding-top: clamp(42px, 7vw, 76px); }
+    @keyframes galleryFade {
+      from { opacity: .45; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @media (max-width: 600px) {
+      .article-wrap { width: min(100% - 28px, 980px); }
+      .article-hero { padding-top: 48px; padding-bottom: 88px; }
+      .article-gallery { margin-top: -38px; }
+      .gallery-topline, .gallery-bottom { padding: 12px 14px; }
+      .gallery-slide img { height: 270px; }
+      .gallery-arrow { width: 38px; height: 38px; }
+      .gallery-prev { left: 10px; }
+      .gallery-next { right: 10px; }
+      .gallery-hint { font-size: .68rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .gallery-slide.is-active { animation: none; }
+      .gallery-arrow, .gallery-dot { transition: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <div class="wrap">
+      <span class="date-long" id="ph-date">Philippine Standard Time</span>
+      <span class="clock"><b>PHST</b> <time id="ph-time">--:--:--</time></span>
+    </div>
+  </div>
+
+  <header class="site-header">
+    <div class="wrap">
+      <a class="brand" href="index.html#top" aria-label="929 Fire Rescue Volunteer and Radio Communication Inc. – home">
+        <img src="assets/img/logo-192.png" width="56" height="56" alt="929 Fire Rescue logo">
+        <span class="brand__text">
+          <span class="brand__name">929 Fire and Rescue Volunteer and Radio Communication Inc.</span>
+          <span class="brand__motto">“Save Lives and Properties”</span>
+        </span>
+      </a>
+      <button class="nav-toggle" type="button" aria-controls="site-nav" aria-expanded="false" aria-label="Open menu">
+        <span></span>
+      </button>
+      <nav class="nav" id="site-nav" aria-label="Main navigation">
+        <a href="index.html#about">About</a>
+        <a href="index.html#volunteer">Volunteer</a>
+        <a href="index.html#contact">Contact</a>
+        <a class="nav__login" href="app.html">App</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <article>
+      <!-- ============ ARTICLE HEADER ============ -->
+      <header class="article-hero">
+        <div class="article-wrap">
+          <nav class="crumbs" aria-label="Breadcrumb">
+            <a href="index.html">Home</a> <span>/</span> <span>Blog / Articles 2026 / 001</span>
+          </nav>
+          <!-- EDIT: category (Announcement, Activity, Event, Update, Training…) -->
+          <span class="article-tag">Community Activity</span>
+          <!-- EDIT: article title -->
+          <h1 class="article-title">Sample Article Title: Your Headline Goes Here</h1>
+          <div class="byline">
+            <!-- EDIT: author or organization name -->
+            <span class="author">
+              <img src="assets/img/drin.webp" alt="">
+              <span>@drin.wx_admin</span>
+            </span>
+            <!-- EDIT: publication date (keep datetime="YYYY-MM-DD" in sync with the visible text) -->
+            <span>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg>
+              <time datetime="2026-11-25">November 25, 2026</time>
+            </span>
+          </div>
+        </div>
+      </header>
+
+      <!-- ============ PHOTO SLIDER ============ -->
+      <section class="article-gallery article-wrap" aria-label="Article photo gallery">
+        <div class="gallery-shell" data-gallery>
+          <div class="gallery-topline">
+            <span class="gallery-label">PHOTO GALLERY</span>
+            <span class="gallery-count" data-gallery-count>01 / 03</span>
+          </div>
+          <div class="gallery-stage">
+            <button class="gallery-arrow gallery-prev" type="button" aria-label="Previous photo" data-gallery-prev>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>
+            </button>
+            <div class="gallery-slides" data-gallery-slides>
+              <figure class="gallery-slide is-active">
+                <img src="assets/img/community-02.jpg" alt="929 volunteers gathered during a community activity" width="1400" height="1050">
+                <figcaption>Featured photo — replace with your own image and caption.</figcaption>
+              </figure>
+              <figure class="gallery-slide">
+                <img src="assets/img/community-01.jpg" alt="929 Fire and Rescue community activity" width="1400" height="1050" loading="lazy">
+                <figcaption>Additional photo — add a short description here.</figcaption>
+              </figure>
+              <figure class="gallery-slide">
+                <img src="assets/img/community-03.jpg" alt="929 volunteers at a community event booth" width="1400" height="1050" loading="lazy">
+                <figcaption>Additional photo — add a short description here.</figcaption>
+              </figure>
+            </div>
+            <button class="gallery-arrow gallery-next" type="button" aria-label="Next photo" data-gallery-next>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg>
+            </button>
+          </div>
+          <div class="gallery-bottom">
+            <div class="gallery-dots" data-gallery-dots aria-label="Choose a photo">
+              <button class="gallery-dot is-active" type="button" aria-label="Show photo 1" aria-current="true"></button>
+              <button class="gallery-dot" type="button" aria-label="Show photo 2"></button>
+              <button class="gallery-dot" type="button" aria-label="Show photo 3"></button>
+            </div>
+            <span class="gallery-hint">Use arrows or swipe to browse photos</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============ ARTICLE CONTENT ============ -->
+      <div class="article-body">
+        <div class="article-wrap">
+          <!-- EDIT: everything between here and "END OF CONTENT". Use any of the blocks below. -->
+
+          <p class="lead">Use this opening paragraph to summarize the story in one or two sentences. It appears in larger text to draw readers in.</p>
+
+          <p>This is a regular paragraph. Share the details of your announcement, activity, event, or organizational update here. Keep paragraphs short and focused so they are easy to read on a phone.</p>
+
+          <h2>Use headings to organize the story</h2>
+          <p>Add as many sections as you need. Use <strong>bold text</strong> for key details and <a href="index.html#contact">links</a> to point readers to other pages.</p>
+
+          <ul>
+            <li>Bulleted lists are ideal for schedules and highlights.</li>
+            <li>Add or remove list items as needed.</li>
+            <li>Keep each point short.</li>
+          </ul>
+
+          <blockquote>
+            A pull quote or key message can stand out like this.
+            <cite>— Name, Position</cite>
+          </blockquote>
+
+          <figure>
+            <!-- EDIT: optional photo inside the article -->
+            <img src="assets/img/community-03.jpg" alt="929 volunteers at a community event booth" loading="lazy" width="1400" height="1050">
+            <figcaption>Caption for an additional photo.</figcaption>
+          </figure>
+
+          <h3>Step-by-step or numbered information</h3>
+          <ol>
+            <li>First step or point.</li>
+            <li>Second step or point.</li>
+            <li>Third step or point.</li>
+          </ol>
+
+          <div class="callout">
+            <h3>Want to be part of 929?</h3>
+            <p>Use this highlighted box for calls to action, reminders, or important notices.</p>
+            <a class="btn btn--primary" style="color:#fff" href="index.html#volunteer">Become a Volunteer</a>
+          </div>
+
+          <!-- END OF CONTENT -->
+
+          <div class="article-end">
+            <a class="btn btn--dark" href="index.html">← Back to Home</a>
+            <a class="btn btn--primary" style="color:#fff" href="index.html#contact">Contact Us</a>
+          </div>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap">
+      <img src="assets/img/logo-192.png" width="72" height="72" loading="lazy" alt="929 Fire and Rescue logo">
+      <p class="org">929 Fire and Rescue Volunteer and Radio Communication Inc.</p>
+      <p class="motto">“Save Lives and Properties”</p>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="#top">Back to top</a>
+        <a href="index.html#about">About</a>
+        <a href="index.html#volunteer">Volunteer</a>
+        <a href="index.html#contact">Contact</a>
+        <a href="app.html">Download App</a>
+      </nav>
+      <p class="copyright">© 2026 929 Fire and Rescue Volunteer and Radio Communication Incorporated. All rights reserved.</p>
+    </div>
+  </footer>
+
+  <div class="cookie" id="cookie-banner" role="region" aria-label="Cookie consent" hidden>
+    <p class="cookie__text"><strong>We use cookies.</strong> We use cookies to keep this site working and to improve your experience. You can accept or decline them at any time in your browser. Read our <a href="index.html#cookie-policy">Cookie Policy</a>.</p>
+    <div class="cookie__actions">
+      <button class="btn btn--primary" type="button" data-cookie="accepted">Accept Cookies</button>
+      <button class="btn btn--ghost" type="button" data-cookie="declined">Don’t Accept</button>
+    </div>
+  </div>
+
+  <script src="assets/js/main.js" defer></script>
+  <script>
+    (() => {
+      const gallery = document.querySelector("[data-gallery]");
+      if (!gallery) return;
+      const slides = [...gallery.querySelectorAll(".gallery-slide")];
+      const dots = [...gallery.querySelectorAll(".gallery-dot")];
+      const count = gallery.querySelector("[data-gallery-count]");
+      let active = 0;
+      let touchStartX = 0;
+
+      function showSlide(index) {
+        active = (index + slides.length) % slides.length;
+        slides.forEach((slide, i) => {
+          slide.classList.toggle("is-active", i === active);
+          slide.setAttribute("aria-hidden", i === active ? "false" : "true");
+        });
+        dots.forEach((dot, i) => {
+          dot.classList.toggle("is-active", i === active);
+          if (i === active) dot.setAttribute("aria-current", "true");
+          else dot.removeAttribute("aria-current");
+        });
+        count.textContent = String(active + 1).padStart(2, "0") +
+          " / " + String(slides.length).padStart(2, "0");
+      }
+
+      gallery.querySelector("[data-gallery-prev]").addEventListener("click", () => showSlide(active - 1));
+      gallery.querySelector("[data-gallery-next]").addEventListener("click", () => showSlide(active + 1));
+      dots.forEach((dot, i) => dot.addEventListener("click", () => showSlide(i)));
+
+      const stage = gallery.querySelector(".gallery-stage");
+      stage.addEventListener("touchstart", event => {
+        touchStartX = event.changedTouches[0].clientX;
+      }, { passive: true });
+      stage.addEventListener("touchend", event => {
+        const delta = event.changedTouches[0].clientX - touchStartX;
+        if (Math.abs(delta) > 45) showSlide(active + (delta < 0 ? 1 : -1));
+      }, { passive: true });
+
+      showSlide(0);
+    })();
+  </script>
+</body>
+</html>

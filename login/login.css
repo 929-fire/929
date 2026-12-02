@@ -1,0 +1,24 @@
+/* Login page extras. Base card/field styles come from /assets/css/style.css */
+.auth { position: relative; overflow: hidden; }
+.auth .wrap { display: grid; grid-template-columns: 1.05fr .95fr; align-items: center; gap: clamp(28px, 6vw, 84px); justify-content: initial; }
+.auth-intro { color: #fff; }
+.auth-intro h1 { font-size: clamp(2.2rem, 5vw, 3.8rem); font-weight: 900; letter-spacing: -.045em; margin: 18px 0 16px; line-height: 1.04; }
+.auth-intro h1 em { color: var(--red); font-style: normal; }
+.auth-intro p { color: var(--muted-on-dark); max-width: 46ch; }
+.auth-intro ul { list-style: none; margin: 26px 0 0; padding: 0; display: grid; gap: 12px; }
+.auth-intro li { display: flex; align-items: center; gap: 12px; font-weight: 600; font-size: .95rem; color: #e9e9ee; }
+.auth-intro li svg { width: 22px; height: 22px; flex: none; stroke: var(--red); fill: none; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.auth-card { margin-inline: auto; position: relative; z-index: 1; }
+.auth-card .logo { display: block; }
+.auth-card .btn { width: 100%; margin-top: 6px; color: #fff; }
+.auth-card .btn[disabled] { opacity: .6; cursor: not-allowed; transform: none; }
+.form-msg--err { background: var(--red-50); color: var(--red-700); border-left: 4px solid var(--red); }
+.auth-card .field input { padding-right: 78px; }
+.auth-card .field input[type=email] { padding-right: 18px; }
+@media (max-width: 900px) {
+  .auth .wrap { grid-template-columns: 1fr; }
+  .auth-intro { text-align: center; }
+  .auth-intro p { margin-inline: auto; }
+  .auth-intro ul { display: none; }
+  .auth-intro h1 { font-size: clamp(1.9rem, 8vw, 2.6rem); }
+}
