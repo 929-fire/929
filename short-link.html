@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <meta name="theme-color" content="#0c0c0e">
+  <title>Opening link | 929 Fire and Rescue</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#f5f5f5;color:#171717;font:16px/1.5 Arial,sans-serif}
+    main{max-width:440px;width:100%;padding:32px;background:#fff;border:1px solid #e5e5e5;border-radius:18px;text-align:center;box-shadow:0 12px 36px #0000000d}
+    img{width:64px;height:64px;object-fit:contain}h1{font-size:1.35rem;margin:16px 0 8px}p{color:#666;margin:0}
+    a{color:#c91d22;font-weight:700;overflow-wrap:anywhere}
+  </style>
+</head>
+<body>
+  <main>
+    <img src="/assets/img/logo-192.png" alt="929 Fire and Rescue">
+    <h1 id="heading">Opening your link…</h1>
+    <p id="message">Please wait while we safely redirect you.</p>
+    <p id="fallback" hidden><a id="destination" href="#">Continue to destination</a></p>
+  </main>
+  <script type="module">
+    import { getShortLink } from "/assets/js/db.js";
+    const code = new URLSearchParams(location.search).get("code") || "";
+    const heading = document.getElementById("heading");
+    const message = document.getElementById("message");
+    const fallback = document.getElementById("fallback");
+    const destination = document.getElementById("destination");
+    if (!/^[A-Za-z]{3}[2-9]{3}$/.test(code)) {
+      heading.textContent = "Invalid short link";
+      message.textContent = "This short link is not valid.";
+    } else {
+      try {
+        const record = await getShortLink(code);
+        if (!record || record.type !== "url" || !/^https?:\/\//i.test(record.url || "")) {
+          heading.textContent = "Link not found";
+          message.textContent = "This short link may have expired or does not exist.";
+        } else {
+          heading.textContent = "Redirecting…";
+          destination.href = record.url;
+          destination.textContent = record.url;
+          fallback.hidden = false;
+          message.textContent = "If you are not redirected automatically, use the link below.";
+          location.replace(record.url);
+        }
+      } catch {
+        heading.textContent = "Unable to open link";
+        message.textContent = "The link service could not be reached. Please try again.";
+      }
+    }
+  </script>
+</body>
+</html>

@@ -7,11 +7,12 @@ import { sanitizeHtml, escapeHtml, safeUrl } from "./sanitize.js";
 const root = document.getElementById("article-root");
 const ID_RE = /^\d{2}-\d{2}-\d{3}$/;
 
-// The article is identified by the MM-DD-XXX number at the start of the last path segment
-// (/blog/article-2026/11-25-001-fire-safety-seminar), or by ?id=11-25-001 as a fallback.
+// New public URLs are /a/{randomCode}. Older numbered article URLs remain supported.
 const lastSeg = decodeURIComponent(location.pathname.replace(/\/+$/, "").split("/").pop() || "").replace(/\.html$/, "");
 const fromPath = (ARTICLE_ID_RE.exec(lastSeg) || [])[1];
-const articleId = fromPath || (new URLSearchParams(location.search).get("id") || "").trim();
+const params = new URLSearchParams(location.search);
+const shortCode = (params.get("short") || "").trim();
+const legacyId = fromPath || (params.get("id") || "").trim();
 
 const ORG = "929 FIRE AND RESCUE VOLUNTEER - RADIO COMMUNICATION INC.";
 const crumbsBase = `<a href="/">Home</a> <span>/</span> <a href="/blog/">Blog</a> <span>/</span> <a href="/blog/">Articles 2026</a>`;
@@ -27,19 +28,21 @@ function showState(title, text) {
       <a class="btn btn--primary" href="/blog/">Browse all articles</a></div>`;
 }
 
-if (!ID_RE.test(articleId)) {
-  showState("Article not found", "This link doesn't look like a valid article address.");
-} else {
-  let stopComments = null, stopRatings = null, rendered = "";
-  const timeout = setTimeout(() => {
-    if (!rendered) showState("Can't load the article", "We couldn't reach the article database. Please check your connection and try again.");
-  }, 15000);
+let stopComments = null, stopRatings = null, rendered = "";
+let loadingTimer = setTimeout(() => {
+  if (!rendered) showState("Can't load the article", "The article database did not respond. Please check your connection and try again.");
+}, 15000);
 
+function watchResolvedArticle(articleId) {
+  if (!/^\d{2}-\d{2}-\d{3}$/.test(articleId || "")) {
+    clearTimeout(loadingTimer);
+    showState("Article not found", "This link is not associated with a published article.");
+    return;
+  }
   watchArticle(articleId, article => {
-    clearTimeout(timeout);
+    clearTimeout(loadingTimer);
     if (!article) return showState("Article not found", "We couldn't find an article with this number. It may have been removed.");
     if (article.status !== "published") return showState("Article unavailable", "This article is no longer available.");
-    // Re-render only when something visible changed.
     const sig = JSON.stringify([article.updatedAt, article.title, article.status]);
     if (sig === rendered) return;
     rendered = sig;
@@ -49,10 +52,31 @@ if (!ID_RE.test(articleId)) {
     stopRatings = initRatings(article.id);
     stopComments = initComments(article.id);
   }, () => {
-    clearTimeout(timeout);
+    clearTimeout(loadingTimer);
     showState("Can't load the article", "We couldn't reach the article database. Please try again in a moment.");
   });
 }
+
+async function resolveAndWatch() {
+  try {
+    if (shortCode) {
+      const mapping = await getShortLink(shortCode);
+      if (mapping && mapping.type === "article" && mapping.articleId) return watchResolvedArticle(mapping.articleId);
+      // Compatibility for legacy article IDs opened through /a/{id}.
+      if (/^\d{2}-\d{2}-\d{3}$/.test(shortCode)) {
+        const legacy = await getArticle(shortCode);
+        if (legacy) return watchResolvedArticle(shortCode);
+      }
+      clearTimeout(loadingTimer);
+      return showState("Article not found", "This short link does not point to an available article.");
+    }
+    watchResolvedArticle(legacyId);
+  } catch {
+    clearTimeout(loadingTimer);
+    showState("Can't load the article", "We couldn't resolve this article link. Please try again in a moment.");
+  }
+}
+resolveAndWatch();
 
 /* ------------------------------ Rendering ------------------------------ */
 function render(a) {
@@ -64,7 +88,7 @@ function render(a) {
   const plain = (a.subtitle || (a.content || "").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 200);
   setMeta('meta[name="description"]', plain);
 
-  // Show the short, readable address in the browser bar (also when opened through the ?id= fallback).
+  // Keep the canonical short address in the browser bar.
   try {
     const want = articleUrl(a);
     if (location.pathname !== want) history.replaceState(null, "", want + location.hash);

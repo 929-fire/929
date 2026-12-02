@@ -206,3 +206,39 @@ body.cms { background: var(--paper); color: var(--text); min-height: 100vh; colo
 .cms .card .rte__area p, .cms .card .rte__area li { color: var(--text); }
 .cms .card .rte__area .callout p { color: #fff; }
 .cms-logout { white-space: nowrap; }
+
+/* Dashboard hover-state guard: keep every panel readable and on-brand. */
+.cms .stats > .stat,
+.cms .stats > .stat:hover,
+.cms .stats > .stat:focus-within,
+.cms .two-col > section:hover,
+.cms .tbl tr:hover,
+.cms .tbl tr:focus-within {
+  background-color: #fff;
+  color: var(--text);
+}
+.cms .stats > .stat:hover { border-color: var(--line); border-top-color: var(--ink); }
+.cms .stats > .stat.stat--red:hover { border-top-color: var(--red); }
+.cms .stats > .stat.stat--amber:hover { border-top-color: #ffb020; }
+.cms .stats > .stat :where(small) { color: var(--muted); }
+.cms .stats > .stat :where(strong) { color: var(--ink); }
+.cms .short-converter__form { display:flex; align-items:center; gap:12px; }
+.cms .short-converter__form input { flex:1 1 280px; min-width:0; }
+.cms .short-converter__result { margin-top:18px; }
+.cms .short-converter__result > label { display:block; font-weight:800; font-size:.82rem; margin-bottom:8px; }
+.cms .short-converter__output { display:flex; gap:10px; }
+.cms .short-converter__output input { flex:1 1 auto; min-width:0; background:#f8f8f8; }
+.cms #convert-status { margin-top:12px; }
+@media(max-width:640px) {
+  .cms .short-converter__form, .cms .short-converter__output { flex-direction:column; align-items:stretch; }
+  .cms .short-converter__form .btn, .cms .short-converter__output .btn { width:100%; }
+}
+
+.cms #view :is(.card, .stat, .two-col > section):hover {
+  background-color: #fff !important;
+  color: var(--text) !important;
+  transform: none !important;
+}
+.cms #view :is(.card, .stat, .two-col > section):hover :where(h1,h2,h3,h4,strong,small,label,p,span) {
+  text-shadow: none;
+}

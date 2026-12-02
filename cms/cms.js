@@ -1,7 +1,7 @@
 import { currentUser, logout } from "/login/auth.js";
 import {
   watchArticles, watchAllComments, watchAllRatings, createArticle, updateArticle, setArticleStatus,
-  deleteArticle, setCommentStatus, deleteComment, summarize, manilaToday, formatDate, articleUrl, siteArticleUrl, slugify
+  deleteArticle, setCommentStatus, deleteComment, summarize, manilaToday, formatDate, articleUrl, siteArticleUrl, slugify, createUrlShortLink
 } from "/assets/js/db.js";
 import { sanitizeHtml, escapeHtml as esc, safeUrl } from "/assets/js/sanitize.js";
 
@@ -228,6 +228,41 @@ view.addEventListener("click", async e => {
   }
 });
 
+// Separate URL shortener: its mappings do not overlap with article short links.
+view.addEventListener("click", async e => {
+  if (e.target.closest("#convert-generate")) {
+    const input = $("#convert-url"), button = $("#convert-generate"), status = $("#convert-status");
+    const destination = input.value.trim();
+    if (!/^https?:\/\//i.test(destination)) {
+      status.textContent = "Please enter a complete URL beginning with https:// or http://.";
+      input.focus(); return;
+    }
+    button.disabled = true; button.textContent = "Generating…";
+    status.textContent = "Saving your short link…";
+    try {
+      const code = await createUrlShortLink(destination);
+      $("#convert-output").value = `${location.origin}/go/${code}`;
+      $("#convert-result").hidden = false;
+      status.textContent = "Short link created and saved successfully.";
+    } catch (err) {
+      status.textContent = err?.message || "Could not create the short link. Please try again.";
+    } finally {
+      button.disabled = false; button.textContent = "Generate Short Link";
+    }
+  }
+  if (e.target.closest("#convert-copy")) {
+    const output = $("#convert-output");
+    if (!output) return;
+    try {
+      await navigator.clipboard.writeText(output.value);
+      $("#convert-status").textContent = "Short link copied.";
+    } catch {
+      output.select();
+      $("#convert-status").textContent = document.execCommand("copy") ? "Short link copied." : "Select and copy the link manually.";
+    }
+  }
+});
+
 /* ------------------------------ Comments ------------------------------ */
 const cf = { status: "all", article: "all" };
 function renderComments() {
@@ -287,6 +322,19 @@ function renderRatings() {
             <td data-label="Breakdown"><div class="bars">${[5, 4, 3, 2, 1].map(n => `<div class="bar"><span>${n}★</span><span class="track"><span class="fill" style="width:${(s.dist[n - 1] / max) * 100}%"></span></span><span>${s.dist[n - 1]}</span></div>`).join("")}</div></td></tr>`;
         }).join("")}</tbody></table>`
         : `<div class="empty-state"><strong>No articles yet</strong>Ratings appear here once visitors start rating published articles.</div>`}
+    </section>
+    <section class="card short-converter" aria-labelledby="short-converter-title">
+      <div class="card-head"><div><h2 id="short-converter-title">SHORT LINK CONVERTER</h2><p>Shorten an existing public webpage URL. This converter is separate from article publishing links.</p></div></div>
+      <div class="short-converter__form">
+        <label class="sr-only" for="convert-url">Destination URL</label>
+        <input type="url" id="convert-url" placeholder="Paste an existing https:// URL" inputmode="url" autocomplete="url">
+        <button class="btn btn--primary" type="button" id="convert-generate">Generate Short Link</button>
+      </div>
+      <div class="short-converter__result" id="convert-result" hidden>
+        <label for="convert-output">Generated short link</label>
+        <div class="short-converter__output"><input id="convert-output" type="text" readonly><button class="btn btn--line" type="button" id="convert-copy">Copy Link</button></div>
+      </div>
+      <p class="small muted" id="convert-status" role="status" aria-live="polite">Generated links are saved in the database and redirect to the original destination.</p>
     </section>`;
 }
 
@@ -307,7 +355,7 @@ function renderEditor(id, fresh) {
   const a = existing || { category: "", title: "", subtitle: "", author: user.name, publishDate: manilaToday(), content: "", images: [] };
   const rows = a.images.length ? a.images : [{ url: "", caption: "" }];
 
-  const publicPath = (existing ? articleUrl(existing) : `/blog/article-2026/${manilaToday().slice(5)}-001`);
+  const publicPath = (existing ? articleUrl(existing) : "A unique short link is generated automatically when you publish.");
   view.innerHTML = `
     <form class="editor" id="ed" novalidate>
       <div class="idnote">
@@ -372,9 +420,7 @@ function renderEditor(id, fresh) {
   const linkPrev = $("#link-prev");
   const updateLinkPrev = () => {
     if (existing) return;
-    const day = ($("#f-date").value || manilaToday()).slice(5);
-    const slug = slugify($("#f-title").value);
-    linkPrev.textContent = `/blog/article-2026/${day}-001${slug ? "-" + slug : ""}`;
+    linkPrev.textContent = "A unique short link is generated automatically when you publish.";
   };
   $("#f-title").addEventListener("input", updateLinkPrev);
   $("#f-date").addEventListener("input", updateLinkPrev);
@@ -559,15 +605,15 @@ function renderEditor(id, fresh) {
     if (bad) { bad.focus(); bad.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
 
     const btn = $("#save"); btn.disabled = true; btn.textContent = "Saving…";
-    let ok = false, newId = id;
+    let ok = false, newId = id, newShortCode = existing?.shortCode || "";
     try {
       if (existing) { await updateArticle(existing.id, { ...data, updatedBy: user.email }); }
-      else { newId = await createArticle({ ...data, createdBy: user.email }); }
+      else { const created = await createArticle({ ...data, createdBy: user.email }); newId = created.id; newShortCode = created.shortCode; }
       ok = true;
     } catch (err) { toast("Couldn't save: " + esc(err && err.message ? err.message : "please try again"), true); }
     btn.disabled = false; btn.textContent = existing ? "Save Changes" : "Publish Article";
     if (!ok) return;
-    const liveUrl = esc(articleUrl(existing ? existing : { id: newId, title: data.title }));
+    const liveUrl = esc(articleUrl(existing ? existing : { id: newId, title: data.title, shortCode: newShortCode }));
     toast(existing ? `Changes saved. <a href="${liveUrl}" target="_blank" rel="noopener">View article</a>`
       : `Published as <strong>${esc(newId)}</strong>. <a href="${liveUrl}" target="_blank" rel="noopener">View article</a>`);
     editorActive = false;

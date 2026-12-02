@@ -1,6 +1,2 @@
-# Netlify / Cloudflare Pages: every published article opens the one article template.
-# (Existing files such as /blog/articles-2026/11-25_001.html still win over these rules.)
-/blog/article-2026            /blog/index.html    200
-/blog/articles-2026           /blog/index.html    200
-/blog/article-2026/:slug      /blog/article.html  200
-/blog/articles-2026/:slug     /blog/article.html  200
+/a/*  /blog/article.html?short=:splat  200
+/go/*  /short-link.html?code=:splat  200

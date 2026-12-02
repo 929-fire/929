@@ -86,11 +86,55 @@ function articleRecord(d) {
   };
 }
 
+// Reserve a case-sensitive short code in Firebase before assigning it. The transaction
+// prevents two CMS users from claiming the same code at the same time.
+const randomShortCode = () => {
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+  const digits = "23456789";
+  const pick = chars => chars[Math.floor(Math.random() * chars.length)];
+  return Array.from({ length: 3 }, () => pick(letters)).join("") +
+    Array.from({ length: 3 }, () => pick(digits)).join("");
+};
+
+async function reserveShortCode(record) {
+  for (let attempt = 0; attempt < 40; attempt++) {
+    const code = randomShortCode();
+    const result = await runTransaction(ref(db, `shortLinks/${code}`), current =>
+      current === null ? { ...record, createdAt: Date.now() } : undefined,
+      { applyLocally: false }
+    );
+    if (result.committed) return code;
+  }
+  throw new Error("Unable to allocate a unique short link. Please publish again.");
+}
+
+export async function createUrlShortLink(destination) {
+  const url = String(destination || "").trim();
+  if (!/^https?:\/\//i.test(url)) throw new Error("Enter a valid http:// or https:// URL.");
+  const code = await reserveShortCode({ type: "url", url });
+  return code;
+}
+
+export async function getShortLink(code) {
+  const snap = await get(ref(db, `shortLinks/${code}`));
+  return snap.exists() ? snap.val() : null;
+}
+
 export async function createArticle(d) {
   const id = await nextArticleId(d.publishDate);
+  const code = await reserveShortCode({ type: "article", articleId: id });
   const now = Date.now();
-  await set(ref(db, `articles/${id}`), { ...articleRecord(d), id, slug: slugify(d.title), status: "published", createdAt: now, updatedAt: now, createdBy: clip(d.createdBy, 120) });
-  return id;
+  try {
+    await set(ref(db, `articles/${id}`), {
+      ...articleRecord(d), id, slug: slugify(d.title), shortCode: code,
+      status: "published", createdAt: now, updatedAt: now, createdBy: clip(d.createdBy, 120)
+    });
+  } catch (error) {
+    // Release the reserved code if the article write fails, so it can be safely reused.
+    await set(ref(db, `shortLinks/${code}`), null).catch(() => {});
+    throw error;
+  }
+  return { id, shortCode: code };
 }
 
 export async function updateArticle(id, d) {
@@ -100,9 +144,13 @@ export async function updateArticle(id, d) {
 export const setArticleStatus = (id, status) =>
   update(ref(db, `articles/${id}`), { status, updatedAt: Date.now() });
 
-// Permanently removes the article together with its comments and ratings.
-export const deleteArticle = id =>
-  update(ref(db), { [`articles/${id}`]: null, [`comments/${id}`]: null, [`ratings/${id}`]: null });
+// Permanently removes the article, its engagement data, and its reserved article short code.
+export async function deleteArticle(id) {
+  const article = await getArticle(id);
+  const changes = { [`articles/${id}`]: null, [`comments/${id}`]: null, [`ratings/${id}`]: null };
+  if (article?.shortCode) changes[`shortLinks/${article.shortCode}`] = null;
+  await update(ref(db), changes);
+}
 
 /* ------------------------------ Comments ------------------------------ */
 export function watchComments(articleId, cb, onError) {
@@ -175,8 +223,8 @@ export function formatDate(iso) {
 export const ARTICLE_ID_RE = /^(\d{2}-\d{2}-\d{3})(?:-.*)?$/;
 export const articleUrl = (idOrArticle, title) => {
   const a = typeof idOrArticle === "object" && idOrArticle ? idOrArticle : { id: idOrArticle, title };
-  const slug = a.slug || slugify(a.title);
-  return `/blog/article-2026/${a.id}${slug ? "-" + slug : ""}`;
+  // New articles use database-backed random codes; old records retain a compatible ID fallback.
+  return `/a/${encodeURIComponent(a.shortCode || a.id)}`;
 };
 // Full address for sharing. Built from the address the site is actually opened on, so it is correct on any domain.
 export const siteArticleUrl = (idOrArticle, title) => `${location.origin}${articleUrl(idOrArticle, title)}`;
