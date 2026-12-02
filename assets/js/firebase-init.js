@@ -3,7 +3,6 @@
 // Only the import lines differ from the original snippet: a plain static site has no bundler,
 // so the SDK modules are loaded from Google's CDN instead of the "firebase/..." npm names.
 import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-import { getAnalytics, isSupported } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics.js";
 
 // Your web app's Firebase configuration
 // For Firebase JS SDK v7.20.0 and later, measurementId is optional
@@ -27,5 +26,8 @@ export const DATABASE_URL = "";
 // Initialize Firebase
 export const app = initializeApp(firebaseConfig);
 
-// Analytics is optional; never let it break the page (ad blockers, unsupported browsers).
-isSupported().then(ok => { if (ok) getAnalytics(app); }).catch(() => {});
+// Analytics is optional and loaded separately: ad blockers / privacy browsers often block it, and a blocked
+// analytics file must never stop the page (it used to leave published articles stuck on "loading").
+import("https://www.gstatic.com/firebasejs/10.14.1/firebase-analytics.js")
+  .then(m => m.isSupported().then(ok => { if (ok) m.getAnalytics(app); }))
+  .catch(() => {});

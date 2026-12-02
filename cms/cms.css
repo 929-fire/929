@@ -207,38 +207,25 @@ body.cms { background: var(--paper); color: var(--text); min-height: 100vh; colo
 .cms .card .rte__area .callout p { color: #fff; }
 .cms-logout { white-space: nowrap; }
 
-/* Dashboard hover-state guard: keep every panel readable and on-brand. */
-.cms .stats > .stat,
-.cms .stats > .stat:hover,
-.cms .stats > .stat:focus-within,
-.cms .two-col > section:hover,
-.cms .tbl tr:hover,
-.cms .tbl tr:focus-within {
-  background-color: #fff;
-  color: var(--text);
-}
-.cms .stats > .stat:hover { border-color: var(--line); border-top-color: var(--ink); }
-.cms .stats > .stat.stat--red:hover { border-top-color: var(--red); }
-.cms .stats > .stat.stat--amber:hover { border-top-color: #ffb020; }
-.cms .stats > .stat :where(small) { color: var(--muted); }
-.cms .stats > .stat :where(strong) { color: var(--ink); }
-.cms .short-converter__form { display:flex; align-items:center; gap:12px; }
-.cms .short-converter__form input { flex:1 1 280px; min-width:0; }
-.cms .short-converter__result { margin-top:18px; }
-.cms .short-converter__result > label { display:block; font-weight:800; font-size:.82rem; margin-bottom:8px; }
-.cms .short-converter__output { display:flex; gap:10px; }
-.cms .short-converter__output input { flex:1 1 auto; min-width:0; background:#f8f8f8; }
-.cms #convert-status { margin-top:12px; }
-@media(max-width:640px) {
-  .cms .short-converter__form, .cms .short-converter__output { flex-direction:column; align-items:stretch; }
-  .cms .short-converter__form .btn, .cms .short-converter__output .btn { width:100%; }
-}
+/* ---------- Short Link Converter ---------- */
+.sl-form { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.sl-form .fld { flex: 1 1 320px; min-width: 0; }
+.sl-form .btn { padding: 13px 26px; }
+.sl-out { margin-top: 20px; padding: 16px 18px; border-radius: 16px; background: var(--red-50); border: 1px solid #f2b8b4; display: grid; gap: 10px; }
+.sl-out__label { font-size: .72rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--red-700); }
+.sl-out[hidden], .err[hidden] { display: none; }
+.sl-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.sl-row input { flex: 1 1 260px; min-width: 0; font-weight: 700; }
+.sl-out .small { margin: 0; overflow-wrap: anywhere; }
+.cms .card .sl-out .small, .cms .card .sl-form + .err { color: var(--text); }
+#sl-err { color: var(--red-600); font-weight: 600; font-size: .88rem; margin-top: 10px; }
+.t-url { overflow-wrap: anywhere; color: var(--muted); max-width: 46ch; }
+.code { background: #f0eeea; color: var(--ink); padding: 1px 7px; border-radius: 6px; font-size: .78rem; font-weight: 700; }
 
-.cms #view :is(.card, .stat, .two-col > section):hover {
-  background-color: #fff !important;
-  color: var(--text) !important;
-  transform: none !important;
-}
-.cms #view :is(.card, .stat, .two-col > section):hover :where(h1,h2,h3,h4,strong,small,label,p,span) {
-  text-shadow: none;
-}
+/* ---------- Consistent, readable hover states (never dark panels) ---------- */
+.cms .card:hover { border-color: #d6d2cb; box-shadow: 0 14px 34px -22px rgba(12,12,14,.55); }
+.cms .stat { transition: box-shadow .2s, transform .2s; }
+.cms .stat:hover { box-shadow: 0 14px 30px -22px rgba(12,12,14,.5); transform: translateY(-2px); background: #fff; color: var(--text); }
+.cms .tbl tbody tr:hover td { background: #faf8f5; color: var(--text); }
+.cms .citem:hover { border-color: #d6d2cb; background: #fff; color: var(--text); }
+.cms .imgrow:hover { border-color: #d6d2cb; }

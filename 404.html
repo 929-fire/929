@@ -12,13 +12,12 @@
   <link rel="stylesheet" href="/assets/css/style.css">
   <script>document.documentElement.classList.add("js");</script>
   <script>
-    /* Fallback router. Some hosts do not apply the rewrite rules for article links and serve this page instead.
-       Send those visitors to the real page right away (the address bar is tidied up again by the article page). */
+    /* Old-style article links (/blog/article-2026/12-02-001-title) are forwarded to the article page. */
     (function () {
       var path = location.pathname.replace(/\/+$/, "");
       var article = /^\/blog\/articles?-2026\/(\d{2}-\d{2}-\d{3})(?:-[^\/]*)?$/i.exec(path);
       var list = /^\/blog\/articles?-2026$/i.test(path);
-      var to = article ? "/blog/article.html?id=" + article[1] : list ? "/blog/" : "";
+      var to = article ? "/a/?id=" + article[1] : list ? "/blog/" : "";
       if (to) { document.documentElement.style.visibility = "hidden"; location.replace(to); }
     })();
   </script>

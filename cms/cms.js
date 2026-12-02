@@ -1,7 +1,8 @@
 import { currentUser, logout } from "/login/auth.js";
 import {
   watchArticles, watchAllComments, watchAllRatings, createArticle, updateArticle, setArticleStatus,
-  deleteArticle, setCommentStatus, deleteComment, summarize, manilaToday, formatDate, articleUrl, siteArticleUrl, slugify, createUrlShortLink
+  deleteArticle, setCommentStatus, deleteComment, summarize, manilaToday, formatDate, articleUrl, siteArticleUrl, siteShortUrl,
+  createUrlShortLink, deleteShortLink, watchShortLinks, ensureArticleCodes
 } from "/assets/js/db.js";
 import { sanitizeHtml, escapeHtml as esc, safeUrl } from "/assets/js/sanitize.js";
 
@@ -19,7 +20,7 @@ $("#u-avatar").src = user.avatar;
 $("#logout").addEventListener("click", () => { logout(); location.replace("/login/"); });
 
 /* ------------------------------ Shared state ------------------------------ */
-const state = { articles: [], comments: [], ratings: {}, loaded: { a: false, c: false, r: false } };
+const state = { articles: [], comments: [], ratings: {}, links: [], loaded: { a: false, c: false, r: false } };
 let editorActive = false;
 
 const connBanner = $("#conn");
@@ -28,7 +29,14 @@ const onErr = e => {
   connBanner.textContent = "Can't read from the database (" + (e && e.code ? e.code : "connection problem") + "). Check your Firebase rules and database URL in assets/js/firebase-init.js.";
 };
 
-watchArticles(list => { state.articles = list; state.loaded.a = true; connBanner.hidden = true; refresh(); }, onErr);
+let coding = false;
+watchArticles(list => {
+  state.articles = list; state.loaded.a = true; connBanner.hidden = true; refresh();
+  // articles published before short links existed get their own short link (once, automatically)
+  const missing = list.filter(a => !a.shortCode);
+  if (missing.length && !coding) { coding = true; ensureArticleCodes(missing).catch(() => {}).finally(() => { coding = false; }); }
+}, onErr);
+watchShortLinks(list => { state.links = list; refresh(); }, () => {});
 watchAllComments(list => { state.comments = list; state.loaded.c = true; refresh(); }, onErr);
 watchAllRatings(obj => { state.ratings = obj; state.loaded.r = true; refresh(); }, onErr);
 
@@ -106,15 +114,15 @@ window.addEventListener("hashchange", () => { editorActive = false; render(true)
 
 function render(fresh) {
   const { name, arg } = route();
-  const nav = { overview: "overview", articles: "articles", archived: "archived", comments: "comments", ratings: "ratings", new: "articles", edit: "articles" }[name] || "overview";
+  const nav = { overview: "overview", articles: "articles", archived: "archived", comments: "comments", ratings: "ratings", shortlinks: "shortlinks", new: "articles", edit: "articles" }[name] || "overview";
   $$("#cms-nav a").forEach(a => { const on = a.dataset.route === nav; a.classList.toggle("is-active", on); on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
-  const titles = { overview: "Overview", articles: "Articles", archived: "Archive", comments: "Comments", ratings: "Star Rating", new: "Create New Article", edit: "Edit Article" };
+  const titles = { overview: "Overview", articles: "Articles", archived: "Archive", comments: "Comments", ratings: "Star Rating", shortlinks: "Short Link Converter", new: "Create New Article", edit: "Edit Article" };
   $("#page-title").textContent = titles[name] || "Overview";
   document.title = `${titles[name] || "Overview"} | 929 Content Management Dashboard`;
 
   if (!ready()) { view.innerHTML = loading; return; }
   if (name === "new" || name === "edit") return renderEditor(name === "edit" ? arg : null, fresh);
-  ({ articles: renderArticles, archived: renderArchived, comments: renderComments, ratings: renderRatings }[name] || renderOverview)();
+  ({ articles: renderArticles, archived: renderArchived, comments: renderComments, ratings: renderRatings, shortlinks: renderShortLinks }[name] || renderOverview)();
   if (fresh) window.scrollTo({ top: 0 });
 }
 
@@ -160,7 +168,8 @@ function articleTable(list, archived) {
       return `<tr data-id="${esc(a.id)}">
         <td class="t-id" data-label="No.">${esc(a.id)}</td>
         <td class="t-main"><div class="t-title">${archived ? esc(a.title) : `<a href="${esc(articleUrl(a))}" target="_blank" rel="noopener">${esc(a.title)}</a>`}</div>
-          <div class="small muted">${esc(a.category || "No category")} · ${esc(a.author || "")}</div></td>
+          <div class="small muted">${esc(a.category || "No category")} · ${esc(a.author || "")}</div>
+          ${a.shortCode ? `<div class="small muted">Short link: <code class="code">/a/?${esc(a.shortCode)}</code></div>` : ""}</td>
         <td data-label="Published">${esc(formatDate(a.publishDate))}</td>
         <td data-label="Rating">${r.count ? `${stars(r.average)} <span class="small muted">${r.average.toFixed(1)} (${r.count})</span>` : `<span class="muted small">No ratings</span>`}</td>
         <td data-label="Comments">${cs.length}${pend ? ` <span class="badge badge--wait">${pend} new</span>` : ""}</td>
@@ -217,7 +226,7 @@ view.addEventListener("click", async e => {
     run(() => setArticleStatus(id, "published"), "Article restored and live again.");
   } else if (act === "delete") {
     if (await confirmBox("Delete permanently?", `“${a.title}” (${id}) and all of its comments and ratings will be permanently deleted. This cannot be undone.`, "Delete forever"))
-      run(() => deleteArticle(id), "Article deleted.");
+      run(() => deleteArticle(id, a.shortCode), "Article deleted.");
   } else if (act === "c-approve" || act === "c-hide") {
     const [aid, key] = btn.closest("[data-c]").dataset.c.split("|");
     run(() => setCommentStatus(aid, key, act === "c-approve" ? "approved" : "hidden"), act === "c-approve" ? "Comment approved." : "Comment hidden.");
@@ -225,41 +234,6 @@ view.addEventListener("click", async e => {
     const [aid, key] = btn.closest("[data-c]").dataset.c.split("|");
     if (await confirmBox("Delete this comment?", "The comment will be permanently removed.", "Delete"))
       run(() => deleteComment(aid, key), "Comment deleted.");
-  }
-});
-
-// Separate URL shortener: its mappings do not overlap with article short links.
-view.addEventListener("click", async e => {
-  if (e.target.closest("#convert-generate")) {
-    const input = $("#convert-url"), button = $("#convert-generate"), status = $("#convert-status");
-    const destination = input.value.trim();
-    if (!/^https?:\/\//i.test(destination)) {
-      status.textContent = "Please enter a complete URL beginning with https:// or http://.";
-      input.focus(); return;
-    }
-    button.disabled = true; button.textContent = "Generating…";
-    status.textContent = "Saving your short link…";
-    try {
-      const code = await createUrlShortLink(destination);
-      $("#convert-output").value = `${location.origin}/go/${code}`;
-      $("#convert-result").hidden = false;
-      status.textContent = "Short link created and saved successfully.";
-    } catch (err) {
-      status.textContent = err?.message || "Could not create the short link. Please try again.";
-    } finally {
-      button.disabled = false; button.textContent = "Generate Short Link";
-    }
-  }
-  if (e.target.closest("#convert-copy")) {
-    const output = $("#convert-output");
-    if (!output) return;
-    try {
-      await navigator.clipboard.writeText(output.value);
-      $("#convert-status").textContent = "Short link copied.";
-    } catch {
-      output.select();
-      $("#convert-status").textContent = document.execCommand("copy") ? "Short link copied." : "Select and copy the link manually.";
-    }
   }
 });
 
@@ -322,21 +296,79 @@ function renderRatings() {
             <td data-label="Breakdown"><div class="bars">${[5, 4, 3, 2, 1].map(n => `<div class="bar"><span>${n}★</span><span class="track"><span class="fill" style="width:${(s.dist[n - 1] / max) * 100}%"></span></span><span>${s.dist[n - 1]}</span></div>`).join("")}</div></td></tr>`;
         }).join("")}</tbody></table>`
         : `<div class="empty-state"><strong>No articles yet</strong>Ratings appear here once visitors start rating published articles.</div>`}
-    </section>
-    <section class="card short-converter" aria-labelledby="short-converter-title">
-      <div class="card-head"><div><h2 id="short-converter-title">SHORT LINK CONVERTER</h2><p>Shorten an existing public webpage URL. This converter is separate from article publishing links.</p></div></div>
-      <div class="short-converter__form">
-        <label class="sr-only" for="convert-url">Destination URL</label>
-        <input type="url" id="convert-url" placeholder="Paste an existing https:// URL" inputmode="url" autocomplete="url">
-        <button class="btn btn--primary" type="button" id="convert-generate">Generate Short Link</button>
-      </div>
-      <div class="short-converter__result" id="convert-result" hidden>
-        <label for="convert-output">Generated short link</label>
-        <div class="short-converter__output"><input id="convert-output" type="text" readonly><button class="btn btn--line" type="button" id="convert-copy">Copy Link</button></div>
-      </div>
-      <p class="small muted" id="convert-status" role="status" aria-live="polite">Generated links are saved in the database and redirect to the original destination.</p>
     </section>`;
 }
+
+
+/* ------------------------------ Short Link Converter ------------------------------ */
+const sl = { draft: "", out: null, err: "" };
+function normalizeUrl(v) {
+  v = String(v || "").trim();
+  if (!v) return "";
+  if (v.startsWith("/") && !v.startsWith("//")) v = location.origin + v;
+  else if (!/^[a-z][a-z0-9+.-]*:/i.test(v) && /^[^\s/]+\.[^\s/]{2,}/.test(v)) v = "https://" + v;   // "example.com/page"
+  return safeUrl(v);
+}
+function renderShortLinks() {
+  const mine = state.links.filter(l => l.type === "url");
+  view.innerHTML = `
+    <section class="card ed-card">
+      <header class="ed-head"><span class="ed-step" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/></svg></span>
+        <div><h2>SHORT LINK CONVERTER</h2><p>Paste an article URL or any web page link. You get a short link that opens the original address when someone visits it. (Published articles already get their own short link automatically.)</p></div></header>
+      <form class="sl-form" id="sl-form" novalidate>
+        <div class="fld grow"><label for="sl-url">Link to shorten</label>
+          <input type="url" id="sl-url" placeholder="https://example.com/your-long-link" value="${esc(sl.draft)}" inputmode="url" autocomplete="off"></div>
+        <button class="btn btn--primary" type="submit" id="sl-go" style="color:#fff">Generate Short Link</button>
+      </form>
+      <p class="err" id="sl-err" ${sl.err ? "" : "hidden"}>${esc(sl.err)}</p>
+      <div class="sl-out" id="sl-out" ${sl.out ? "" : "hidden"}>
+        <span class="sl-out__label">Your short link</span>
+        <div class="sl-row"><input type="text" id="sl-val" readonly value="${esc(sl.out ? siteShortUrl(sl.out.code) : "")}" aria-label="Generated short link">
+          <button class="btn btn--dark" type="button" id="sl-copy">Copy Link</button></div>
+        <p class="small">Opens: <a href="${esc(sl.out ? sl.out.url : "#")}" target="_blank" rel="noopener">${esc(sl.out ? sl.out.url : "")}</a></p>
+      </div>
+    </section>
+    <section class="card">
+      <div class="card-head"><h2>Your short links</h2><span class="muted small">${mine.length} link${mine.length === 1 ? "" : "s"}</span></div>
+      ${mine.length ? `<table class="tbl"><thead><tr><th>Short link</th><th>Original address</th><th>Created</th><th>Actions</th></tr></thead><tbody>
+        ${mine.map(l => `<tr data-code="${esc(l.code)}">
+          <td class="t-id" data-label="Short link"><a href="${esc("/s/?" + l.code)}" target="_blank" rel="noopener">/s/?${esc(l.code)}</a></td>
+          <td class="t-main"><div class="t-url small">${esc(l.url)}</div></td>
+          <td data-label="Created">${esc(when(l.createdAt))}</td>
+          <td class="t-actions"><div class="actions"><button class="btn btn--line btn--sm" data-sl="copy">Copy link</button><button class="btn btn--danger btn--sm" data-sl="del">Delete</button></div></td></tr>`).join("")}
+      </tbody></table>` : `<div class="empty-state"><strong>No short links yet</strong>Links you generate above are listed here.</div>`}
+    </section>`;
+
+  const input = $("#sl-url");
+  input.addEventListener("input", () => { sl.draft = input.value; });
+  $("#sl-form").addEventListener("submit", async e => {
+    e.preventDefault();
+    const url = normalizeUrl(input.value);
+    if (!url) { sl.err = "Please paste a valid web address (starting with http:// or https://)."; sl.out = null; renderShortLinks(); $("#sl-url").focus(); return; }
+    const btn = $("#sl-go"); btn.disabled = true; btn.textContent = "Generating…";
+    try {
+      const code = await createUrlShortLink(url);
+      sl.out = { code, url }; sl.err = ""; sl.draft = "";
+      try { await navigator.clipboard.writeText(siteShortUrl(code)); toast("Short link created and copied."); } catch { toast("Short link created."); }
+    } catch (err) { sl.err = "Couldn't create the short link: " + (err && err.message ? err.message : "please try again"); }
+    if (route().name === "shortlinks") renderShortLinks();
+  });
+  const copyBtn = $("#sl-copy");
+  copyBtn.addEventListener("click", async () => {
+    const v = $("#sl-val"); v.select();
+    try { await navigator.clipboard.writeText(v.value); } catch { document.execCommand("copy"); }
+    copyBtn.textContent = "Copied ✓"; setTimeout(() => { copyBtn.textContent = "Copy Link"; }, 1800);
+  });
+}
+view.addEventListener("click", async e => {
+  const b = e.target.closest("[data-sl]"); if (!b) return;
+  const code = b.closest("[data-code]").dataset.code;
+  if (b.dataset.sl === "copy") {
+    try { await navigator.clipboard.writeText(siteShortUrl(code)); toast("Link copied: " + esc(siteShortUrl(code))); } catch { toast(esc(siteShortUrl(code))); }
+  } else if (await confirmBox("Delete this short link?", "Anyone who has this link will no longer be redirected.", "Delete")) {
+    run(() => deleteShortLink(code), "Short link deleted.");
+  }
+});
 
 /* ------------------------------ Editor ------------------------------ */
 const CATEGORIES = ["Announcement", "Community Activity", "Event", "Training", "Update", "Safety Tips"];
@@ -355,12 +387,12 @@ function renderEditor(id, fresh) {
   const a = existing || { category: "", title: "", subtitle: "", author: user.name, publishDate: manilaToday(), content: "", images: [] };
   const rows = a.images.length ? a.images : [{ url: "", caption: "" }];
 
-  const publicPath = (existing ? articleUrl(existing) : "A unique short link is generated automatically when you publish.");
+  const publicPath = existing ? articleUrl(existing) : "/a/?XXX000";
   view.innerHTML = `
     <form class="editor" id="ed" novalidate>
       <div class="idnote">
         ${existing ? `<span>Article No. <code>${esc(existing.id)}</code></span>` : `<span>Article number is assigned automatically</span>`}
-        <span class="idnote__link">Public link: <code id="link-prev">${esc(publicPath)}</code></span>
+        <span class="idnote__link">${existing ? "Short link" : "Short link (random code created when you publish)"}: <code id="link-prev">${esc(publicPath)}</code></span>
         ${existing && existing.status === "archived" ? `<span class="badge badge--off">Archived</span>` : ""}
       </div>
 
@@ -415,16 +447,6 @@ function renderEditor(id, fresh) {
         <button class="btn btn--primary" type="submit" id="save" style="color:#fff">${existing ? "Save Changes" : "Publish Article"}</button>
       </div>
     </form>`;
-
-  /* --- live public-link preview --- */
-  const linkPrev = $("#link-prev");
-  const updateLinkPrev = () => {
-    if (existing) return;
-    linkPrev.textContent = "A unique short link is generated automatically when you publish.";
-  };
-  $("#f-title").addEventListener("input", updateLinkPrev);
-  $("#f-date").addEventListener("input", updateLinkPrev);
-  updateLinkPrev();
 
   /* --- paragraph editor with a small pop-up formatting bar (shown on double-click / long-press / selection) --- */
   const area = $("#rte-area"), rte = $("#rte"), fmt = $("#fmt"), tools = $(".fmt__tools", fmt), linkForm = $("#fmt-link"), urlIn = $("#fmt-url");
@@ -605,17 +627,20 @@ function renderEditor(id, fresh) {
     if (bad) { bad.focus(); bad.scrollIntoView({ block: "center", behavior: "smooth" }); return; }
 
     const btn = $("#save"); btn.disabled = true; btn.textContent = "Saving…";
-    let ok = false, newId = id, newShortCode = existing?.shortCode || "";
+    let ok = false, newId = id;
     try {
       if (existing) { await updateArticle(existing.id, { ...data, updatedBy: user.email }); }
-      else { const created = await createArticle({ ...data, createdBy: user.email }); newId = created.id; newShortCode = created.shortCode; }
+      else { newId = await createArticle({ ...data, createdBy: user.email }); }
       ok = true;
     } catch (err) { toast("Couldn't save: " + esc(err && err.message ? err.message : "please try again"), true); }
     btn.disabled = false; btn.textContent = existing ? "Save Changes" : "Publish Article";
     if (!ok) return;
-    const liveUrl = esc(articleUrl(existing ? existing : { id: newId, title: data.title, shortCode: newShortCode }));
+    let saved = existing;
+    if (!saved) { const { getArticle } = await import("/assets/js/db.js"); saved = await getArticle(newId).catch(() => null); }
+    const liveUrl = esc(articleUrl(saved || newId));
+    if (!existing && saved) { try { await navigator.clipboard.writeText(siteArticleUrl(saved)); } catch { /* clipboard blocked */ } }
     toast(existing ? `Changes saved. <a href="${liveUrl}" target="_blank" rel="noopener">View article</a>`
-      : `Published as <strong>${esc(newId)}</strong>. <a href="${liveUrl}" target="_blank" rel="noopener">View article</a>`);
+      : `Published! Short link <strong>${esc(saved && saved.shortCode ? siteArticleUrl(saved) : newId)}</strong> (copied). <a href="${liveUrl}" target="_blank" rel="noopener">View article</a>`);
     editorActive = false;
     location.hash = "#/articles";
   });

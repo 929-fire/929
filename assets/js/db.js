@@ -63,16 +63,6 @@ export async function nextArticleId(dateStr) {
 
 const clip = (s, n) => String(s ?? "").slice(0, n);
 
-// Short, readable URL slug built from the title, e.g. "Fire Safety Seminar 2026" -> "fire-safety-seminar-2026".
-export function slugify(title) {
-  const base = String(title || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-    .replace(/&/g, " and ").replace(/['’`]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-  if (base.length <= 40) return base;
-  const cut = base.slice(0, 40);
-  const at = cut.lastIndexOf("-");
-  return (at > 15 ? cut.slice(0, at) : cut).replace(/-+$/, "");
-}
-
 function articleRecord(d) {
   return {
     category: clip(d.category, 60),
@@ -86,55 +76,12 @@ function articleRecord(d) {
   };
 }
 
-// Reserve a case-sensitive short code in Firebase before assigning it. The transaction
-// prevents two CMS users from claiming the same code at the same time.
-const randomShortCode = () => {
-  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-  const digits = "23456789";
-  const pick = chars => chars[Math.floor(Math.random() * chars.length)];
-  return Array.from({ length: 3 }, () => pick(letters)).join("") +
-    Array.from({ length: 3 }, () => pick(digits)).join("");
-};
-
-async function reserveShortCode(record) {
-  for (let attempt = 0; attempt < 40; attempt++) {
-    const code = randomShortCode();
-    const result = await runTransaction(ref(db, `shortLinks/${code}`), current =>
-      current === null ? { ...record, createdAt: Date.now() } : undefined,
-      { applyLocally: false }
-    );
-    if (result.committed) return code;
-  }
-  throw new Error("Unable to allocate a unique short link. Please publish again.");
-}
-
-export async function createUrlShortLink(destination) {
-  const url = String(destination || "").trim();
-  if (!/^https?:\/\//i.test(url)) throw new Error("Enter a valid http:// or https:// URL.");
-  const code = await reserveShortCode({ type: "url", url });
-  return code;
-}
-
-export async function getShortLink(code) {
-  const snap = await get(ref(db, `shortLinks/${code}`));
-  return snap.exists() ? snap.val() : null;
-}
-
 export async function createArticle(d) {
   const id = await nextArticleId(d.publishDate);
-  const code = await reserveShortCode({ type: "article", articleId: id });
   const now = Date.now();
-  try {
-    await set(ref(db, `articles/${id}`), {
-      ...articleRecord(d), id, slug: slugify(d.title), shortCode: code,
-      status: "published", createdAt: now, updatedAt: now, createdBy: clip(d.createdBy, 120)
-    });
-  } catch (error) {
-    // Release the reserved code if the article write fails, so it can be safely reused.
-    await set(ref(db, `shortLinks/${code}`), null).catch(() => {});
-    throw error;
-  }
-  return { id, shortCode: code };
+  const shortCode = await claimCode({ type: "article", articleId: id, createdAt: now });   // unique short link for this article
+  await set(ref(db, `articles/${id}`), { ...articleRecord(d), id, shortCode, status: "published", createdAt: now, updatedAt: now, createdBy: clip(d.createdBy, 120) });
+  return id;
 }
 
 export async function updateArticle(id, d) {
@@ -144,13 +91,9 @@ export async function updateArticle(id, d) {
 export const setArticleStatus = (id, status) =>
   update(ref(db, `articles/${id}`), { status, updatedAt: Date.now() });
 
-// Permanently removes the article, its engagement data, and its reserved article short code.
-export async function deleteArticle(id) {
-  const article = await getArticle(id);
-  const changes = { [`articles/${id}`]: null, [`comments/${id}`]: null, [`ratings/${id}`]: null };
-  if (article?.shortCode) changes[`shortLinks/${article.shortCode}`] = null;
-  await update(ref(db), changes);
-}
+// Permanently removes the article together with its comments and ratings.
+export const deleteArticle = (id, shortCode) =>
+  update(ref(db), { [`articles/${id}`]: null, [`comments/${id}`]: null, [`ratings/${id}`]: null, ...(shortCode ? { [`shortlinks/${shortCode}`]: null } : {}) });
 
 /* ------------------------------ Comments ------------------------------ */
 export function watchComments(articleId, cb, onError) {
@@ -208,6 +151,56 @@ export function watchAllRatings(cb, onError) {
 export const setRating = (articleId, voterId, value) =>
   set(ref(db, `ratings/${articleId}/${voterId}`), { value, at: Date.now() });
 
+/* ------------------------------ Short links ------------------------------
+   /shortlinks/{code}  ->  { type: "article", articleId }   (created automatically when an article is published)
+                           { type: "url", url }              (created with the Short Link Converter)
+   A code is 3 letters + 3 digits (e.g. "Rtz482"). Codes are claimed with a database transaction, so two links
+   can never get the same code, even if two people publish at the same moment. */
+const LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz";   // no I, O, l, o (easy to misread)
+const DIGITS = "23456789";
+export const CODE_RE = /^[A-Za-z]{3}[0-9]{3}$/;
+const pick = (chars, n) => {
+  const b = crypto.getRandomValues(new Uint32Array(n));
+  return Array.from(b, x => chars[x % chars.length]).join("");
+};
+export const randomCode = () => pick(LETTERS, 3) + pick(DIGITS, 3);
+
+// Reserve a fresh code for `payload`. Resolves to the code; retries on the (rare) collision.
+export async function claimCode(payload) {
+  for (let i = 0; i < 40; i++) {
+    const code = randomCode();
+    const res = await runTransaction(ref(db, `shortlinks/${code}`), cur => (cur ? undefined : payload));
+    if (res.committed) return code;
+  }
+  throw new Error("Could not create a unique short link. Please try again.");
+}
+
+export async function getShortLink(code) {
+  const snap = await get(ref(db, `shortlinks/${code}`));
+  return snap.exists() ? snap.val() : null;
+}
+
+export function watchShortLinks(cb, onError) {
+  return onValue(ref(db, "shortlinks"), snap => {
+    const v = snap.val() || {};
+    cb(Object.entries(v).map(([code, r]) => ({ ...r, code })).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0)));
+  }, onError);
+}
+
+export async function createUrlShortLink(url) {
+  return claimCode({ type: "url", url: clip(url, 2000), createdAt: Date.now() });
+}
+export const deleteShortLink = code => update(ref(db), { [`shortlinks/${code}`]: null });
+
+// Give published articles that were created before short links existed their own code (done once, from the CMS).
+export async function ensureArticleCodes(list) {
+  for (const a of list) {
+    if (a.shortCode) continue;
+    const shortCode = await claimCode({ type: "article", articleId: a.id, createdAt: Date.now() });
+    await update(ref(db, `articles/${a.id}`), { shortCode });
+  }
+}
+
 /* ------------------------------- Helpers ------------------------------- */
 export function manilaToday() {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
@@ -217,14 +210,10 @@ export function formatDate(iso) {
   if (!m) return iso || "";
   return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
 }
-// Public article address:  /blog/article-2026/MM-DD-XXX-short-title
-// Only the leading MM-DD-XXX number identifies the article; the title part is for readability, so a link
-// still works if the title is edited later or the slug is left off.
-export const ARTICLE_ID_RE = /^(\d{2}-\d{2}-\d{3})(?:-.*)?$/;
-export const articleUrl = (idOrArticle, title) => {
-  const a = typeof idOrArticle === "object" && idOrArticle ? idOrArticle : { id: idOrArticle, title };
-  // New articles use database-backed random codes; old records retain a compatible ID fallback.
-  return `/a/${encodeURIComponent(a.shortCode || a.id)}`;
-};
-// Full address for sharing. Built from the address the site is actually opened on, so it is correct on any domain.
-export const siteArticleUrl = (idOrArticle, title) => `${location.origin}${articleUrl(idOrArticle, title)}`;
+
+// Public addresses. Both point at real folders with an index.html (/a/ and /s/), with the code in the query string,
+// so they work on every host without any rewrite rules:   https://your-domain/a/?Rtz482
+export const articleUrl = a => (typeof a === "object" && a ? (a.shortCode ? `/a/?${a.shortCode}` : `/a/?id=${a.id}`) : `/a/?id=${a}`);
+export const shortUrl = code => `/s/?${code}`;
+export const siteArticleUrl = a => `${location.origin}${articleUrl(a)}`;
+export const siteShortUrl = code => `${location.origin}${shortUrl(code)}`;
