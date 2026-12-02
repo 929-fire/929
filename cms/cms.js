@@ -1,7 +1,7 @@
 import { currentUser, logout } from "/login/auth.js";
 import {
   watchArticles, watchAllComments, watchAllRatings, createArticle, updateArticle, setArticleStatus,
-  deleteArticle, setCommentStatus, deleteComment, summarize, manilaToday, formatDate, articleUrl, siteArticleUrl
+  deleteArticle, setCommentStatus, deleteComment, summarize, manilaToday, formatDate, articleUrl, siteArticleUrl, slugify
 } from "/assets/js/db.js";
 import { sanitizeHtml, escapeHtml as esc, safeUrl } from "/assets/js/sanitize.js";
 
@@ -108,9 +108,9 @@ function render(fresh) {
   const { name, arg } = route();
   const nav = { overview: "overview", articles: "articles", archived: "archived", comments: "comments", ratings: "ratings", new: "articles", edit: "articles" }[name] || "overview";
   $$("#cms-nav a").forEach(a => { const on = a.dataset.route === nav; a.classList.toggle("is-active", on); on ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"); });
-  const titles = { overview: "Overview", articles: "Articles", archived: "Archived Articles", comments: "Comments", ratings: "Star Ratings", new: "New Article", edit: "Edit Article" };
+  const titles = { overview: "Overview", articles: "Articles", archived: "Archive", comments: "Comments", ratings: "Star Rating", new: "Create New Article", edit: "Edit Article" };
   $("#page-title").textContent = titles[name] || "Overview";
-  document.title = `${titles[name] || "Overview"} | 929 Content Portal`;
+  document.title = `${titles[name] || "Overview"} | 929 Content Management Dashboard`;
 
   if (!ready()) { view.innerHTML = loading; return; }
   if (name === "new" || name === "edit") return renderEditor(name === "edit" ? arg : null, fresh);
@@ -159,7 +159,7 @@ function articleTable(list, archived) {
       const r = ratingOf(a.id), cs = commentsOf(a.id), pend = cs.filter(c => c.status === "pending").length;
       return `<tr data-id="${esc(a.id)}">
         <td class="t-id" data-label="No.">${esc(a.id)}</td>
-        <td class="t-main"><div class="t-title">${archived ? esc(a.title) : `<a href="${articleUrl(esc(a.id))}" target="_blank" rel="noopener">${esc(a.title)}</a>`}</div>
+        <td class="t-main"><div class="t-title">${archived ? esc(a.title) : `<a href="${esc(articleUrl(a))}" target="_blank" rel="noopener">${esc(a.title)}</a>`}</div>
           <div class="small muted">${esc(a.category || "No category")} · ${esc(a.author || "")}</div></td>
         <td data-label="Published">${esc(formatDate(a.publishDate))}</td>
         <td data-label="Rating">${r.count ? `${stars(r.average)} <span class="small muted">${r.average.toFixed(1)} (${r.count})</span>` : `<span class="muted small">No ratings</span>`}</td>
@@ -207,8 +207,9 @@ view.addEventListener("click", async e => {
   const a = state.articles.find(x => x.id === id);
 
   if (act === "copy") {
-    try { await navigator.clipboard.writeText(siteArticleUrl(id)); toast("Link copied: " + esc(siteArticleUrl(id))); }
-    catch { toast(esc(siteArticleUrl(id))); }
+    const link = siteArticleUrl(a);
+    try { await navigator.clipboard.writeText(link); toast("Link copied: " + esc(link)); }
+    catch { toast(esc(link)); }
   } else if (act === "archive") {
     if (await confirmBox("Archive this article?", `“${a.title}” will be hidden from the website but kept here. You can restore it any time.`, "Archive", false))
       run(() => setArticleStatus(id, "archived"), "Article archived.");
@@ -306,62 +307,59 @@ function renderEditor(id, fresh) {
   const a = existing || { category: "", title: "", subtitle: "", author: user.name, publishDate: manilaToday(), content: "", images: [] };
   const rows = a.images.length ? a.images : [{ url: "", caption: "" }];
 
+  const publicPath = (existing ? articleUrl(existing) : `/blog/article-2026/${manilaToday().slice(5)}-001`);
   view.innerHTML = `
     <form class="editor" id="ed" novalidate>
-      ${existing ? `<div class="idnote"><span>Article No. <code>${esc(existing.id)}</code></span><span>Public link: <code>/blog/article-2026/${esc(existing.id)}</code></span>${existing.status === "archived" ? `<span class="badge badge--off">Archived</span>` : ""}</div>`
-        : `<div class="idnote"><span>The article number is assigned automatically from the publication date, e.g. <code>${esc(manilaToday().slice(5))}-001</code>.</span></div>`}
-      <section class="card">
-        <h2>Article details</h2>
+      <div class="idnote">
+        ${existing ? `<span>Article No. <code>${esc(existing.id)}</code></span>` : `<span>Article number is assigned automatically</span>`}
+        <span class="idnote__link">Public link: <code id="link-prev">${esc(publicPath)}</code></span>
+        ${existing && existing.status === "archived" ? `<span class="badge badge--off">Archived</span>` : ""}
+      </div>
+
+      <section class="card ed-card">
+        <header class="ed-head"><span class="ed-step" aria-hidden="true">1</span><div><h2>Article details</h2><p>Category, title and author shown at the top of the published article.</p></div></header>
         <div class="fgrid">
           <div class="fld"><label for="f-cat">Category / section</label>
-            <input type="text" id="f-cat" list="cats" maxlength="60" value="${esc(a.category)}" placeholder="e.g. Community Activity"><datalist id="cats">${CATEGORIES.map(c => `<option value="${c}">`).join("")}</datalist></div>
+            <input type="text" id="f-cat" list="cats" maxlength="60" value="${esc(a.category)}" placeholder="e.g. Community Activity" autocomplete="off"><datalist id="cats">${CATEGORIES.map(c => `<option value="${c}">`).join("")}</datalist></div>
           <div class="fld"><label for="f-date">Publication date *</label>
             <input type="date" id="f-date" value="${esc(a.publishDate)}" required>
             ${existing ? `<p class="help">Changing the date does not change the article number or link.</p>` : ""}</div>
           <div class="fld full"><label for="f-title">Title *</label>
-            <input type="text" id="f-title" maxlength="200" value="${esc(a.title)}" required><p class="err" id="e-title" hidden></p></div>
+            <input type="text" id="f-title" maxlength="200" value="${esc(a.title)}" placeholder="Write a clear, short headline" required><p class="err" id="e-title" hidden></p></div>
           <div class="fld full"><label for="f-sub">Subtitle / short description</label>
-            <input type="text" id="f-sub" maxlength="400" value="${esc(a.subtitle)}" placeholder="Optional"></div>
+            <input type="text" id="f-sub" maxlength="400" value="${esc(a.subtitle)}" placeholder="Optional — one sentence that summarises the article"></div>
           <div class="fld"><label for="f-author">Author name *</label>
             <input type="text" id="f-author" maxlength="80" value="${esc(a.author)}" required><p class="err" id="e-author" hidden></p></div>
         </div>
       </section>
 
-      <section class="card">
-        <h2>Article content *</h2>
+      <section class="card ed-card">
+        <header class="ed-head"><span class="ed-step" aria-hidden="true">2</span><div><h2>Article content *</h2><p>Just write — press Enter for a new paragraph. To format text, <b>double-click</b> a word (or <b>long-press</b> on a phone) or select a sentence, and a small toolbar appears.</p></div></header>
         <div class="rte" id="rte">
-          <div class="rte__bar" role="toolbar" aria-label="Formatting">
-            <button type="button" data-cmd="p" title="Normal paragraph">P</button>
-            <button type="button" data-cmd="lead" title="Large opening paragraph">Lead</button>
-            <button type="button" data-cmd="h2" title="Heading">H2</button>
-            <button type="button" data-cmd="h3" title="Sub-heading">H3</button>
-            <span class="sep"></span>
-            <button type="button" data-cmd="bold" title="Bold"><b>B</b></button>
-            <button type="button" data-cmd="italic" title="Italic"><i>I</i></button>
-            <button type="button" data-cmd="underline" title="Underline"><u>U</u></button>
-            <span class="sep"></span>
-            <button type="button" data-cmd="ul" title="Bulleted list">• List</button>
-            <button type="button" data-cmd="ol" title="Numbered list">1. List</button>
-            <button type="button" data-cmd="quote" title="Quote">❝</button>
-            <button type="button" data-cmd="callout" title="Highlighted box">Box</button>
-            <span class="sep"></span>
-            <button type="button" data-cmd="link" title="Add link">Link</button>
-            <button type="button" data-cmd="image" title="Insert an image by URL">Image</button>
-            <button type="button" data-cmd="clear" title="Clear formatting">Clear</button>
-            <span class="sep"></span>
-            <button type="button" data-cmd="src" title="Edit HTML">&lt;/&gt;</button>
+          <div class="rte__area" id="rte-area" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Article content" data-placeholder="Start writing your article here…"></div>
+          <div class="fmt" id="fmt" role="toolbar" aria-label="Text formatting" hidden>
+            <div class="fmt__tools">
+              <button type="button" data-cmd="bold" title="Bold" aria-label="Bold"><b>B</b></button>
+              <button type="button" data-cmd="italic" title="Italic" aria-label="Italic"><i>I</i></button>
+              <button type="button" data-cmd="h2" title="Make heading / back to paragraph" aria-label="Heading">Heading</button>
+              <button type="button" data-cmd="ul" title="Bulleted list" aria-label="Bulleted list">• List</button>
+              <button type="button" data-cmd="link" title="Add link" aria-label="Add link">Link</button>
+              <button type="button" data-cmd="clear" title="Clear formatting" aria-label="Clear formatting">Clear</button>
+            </div>
+            <div class="fmt__link" id="fmt-link" hidden>
+              <input type="url" id="fmt-url" placeholder="https://…" aria-label="Link address" inputmode="url" autocomplete="off">
+              <button type="button" class="ok" data-apply>Apply</button><button type="button" data-cancel>Cancel</button>
+            </div>
           </div>
-          <div class="rte__area" id="rte-area" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Article content" data-placeholder="Write your article here. Long articles are fully supported."></div>
-          <textarea class="rte__src" id="rte-src" spellcheck="false" aria-label="Article HTML"></textarea>
         </div>
+        <p class="rte__foot"><span id="wc">0 words</span></p>
         <p class="err" id="e-content" hidden></p>
       </section>
 
-      <section class="card">
-        <h2>Photo gallery</h2>
-        <p class="muted small" style="margin-top:-8px">Paste the web address (URL) of each photo. They appear as a slideshow in the published article, in the order shown. Use direct image links (ending in .jpg, .png, .webp…).</p>
+      <section class="card ed-card">
+        <header class="ed-head"><span class="ed-step" aria-hidden="true">3</span><div><h2>Photo gallery</h2><p>Paste the web address (URL) of each photo — direct image links ending in .jpg, .png or .webp. They appear as a slideshow at the top of the published article, in the order shown.</p></div></header>
         <div id="imgs"></div>
-        <button type="button" class="add-img" id="add-img"><b aria-hidden="true">+</b> Add another image URL</button>
+        <button type="button" class="add-img" id="add-img"><b aria-hidden="true">+</b> Add another photo</button>
       </section>
 
       <div class="form-actions">
@@ -370,57 +368,130 @@ function renderEditor(id, fresh) {
       </div>
     </form>`;
 
-  /* --- rich text editor --- */
-  const area = $("#rte-area"), src = $("#rte-src"), rte = $("#rte");
-  area.innerHTML = sanitizeHtml(a.content);
-  let saved = null;
-  const keepRange = () => { const s = getSelection(); if (s.rangeCount && area.contains(s.anchorNode)) saved = s.getRangeAt(0).cloneRange(); };
-  const restoreRange = () => { area.focus(); if (saved) { const s = getSelection(); s.removeAllRanges(); s.addRange(saved); } };
-  ["keyup", "mouseup", "input"].forEach(ev => area.addEventListener(ev, keepRange));
-  const blockOf = () => { let n = getSelection().anchorNode; while (n && n !== area) { if (n.nodeType === 1 && /^(P|H2|H3|BLOCKQUOTE|LI|DIV)$/.test(n.tagName)) return n; n = n.parentNode; } return null; };
-  const exec = (c, v) => document.execCommand(c, false, v);
-
-  const commands = {
-    p: () => exec("formatBlock", "p"), h2: () => exec("formatBlock", "h2"), h3: () => exec("formatBlock", "h3"),
-    lead: () => { exec("formatBlock", "p"); const b = blockOf(); if (b && b.tagName === "P") b.classList.toggle("lead"); },
-    bold: () => exec("bold"), italic: () => exec("italic"), underline: () => exec("underline"),
-    ul: () => exec("insertUnorderedList"), ol: () => exec("insertOrderedList"),
-    quote: () => exec("formatBlock", "blockquote"),
-    callout: () => exec("insertHTML", `<div class="callout"><h3>Heading</h3><p>Write your highlighted message here.</p></div><p><br></p>`),
-    link: () => {
-      const url = prompt("Link address (https://…)", "https://");
-      const ok = safeUrl(url, { allowMail: true, allowRelative: true });
-      if (url && ok) exec("createLink", ok); else if (url) toast("That link isn't valid. Use an address starting with https://", true);
-    },
-    image: () => {
-      const url = prompt("Image address (https://…)", "https://");
-      const ok = safeUrl(url);
-      if (url && ok) exec("insertHTML", `<figure><img src="${esc(ok)}" alt=""><figcaption>Caption</figcaption></figure><p><br></p>`);
-      else if (url) toast("That image address isn't valid.", true);
-    },
-    clear: () => { exec("removeFormat"); exec("formatBlock", "p"); const b = blockOf(); if (b) b.removeAttribute("class"); }
+  /* --- live public-link preview --- */
+  const linkPrev = $("#link-prev");
+  const updateLinkPrev = () => {
+    if (existing) return;
+    const day = ($("#f-date").value || manilaToday()).slice(5);
+    const slug = slugify($("#f-title").value);
+    linkPrev.textContent = `/blog/article-2026/${day}-001${slug ? "-" + slug : ""}`;
   };
-  $(".rte__bar").addEventListener("mousedown", e => { if (e.target.closest("button")) e.preventDefault(); });   // keep selection
-  $(".rte__bar").addEventListener("click", e => {
-    const btn = e.target.closest("button[data-cmd]");
-    if (!btn) return;
-    const cmd = btn.dataset.cmd;
-    if (cmd === "src") {
-      const on = !rte.classList.contains("is-src");
-      if (on) src.value = sanitizeHtml(area.innerHTML); else area.innerHTML = sanitizeHtml(src.value);
-      rte.classList.toggle("is-src", on); btn.classList.toggle("is-on", on);
-      $$(".rte__bar button").forEach(b => { if (b !== btn) b.disabled = on; });
-      return;
-    }
-    restoreRange(); commands[cmd](); keepRange();
+  $("#f-title").addEventListener("input", updateLinkPrev);
+  $("#f-date").addEventListener("input", updateLinkPrev);
+  updateLinkPrev();
+
+  /* --- paragraph editor with a small pop-up formatting bar (shown on double-click / long-press / selection) --- */
+  const area = $("#rte-area"), rte = $("#rte"), fmt = $("#fmt"), tools = $(".fmt__tools", fmt), linkForm = $("#fmt-link"), urlIn = $("#fmt-url");
+  area.innerHTML = sanitizeHtml(a.content);
+  const exec = (c, v) => document.execCommand(c, false, v);
+  const countWords = () => { const n = (area.innerText || "").trim().split(/\s+/).filter(Boolean).length; $("#wc").textContent = `${n} word${n === 1 ? "" : "s"}`; };
+  countWords();
+  area.addEventListener("input", () => {
+    // first text typed into an empty editor: put it inside a real paragraph straight away
+    if (area.firstChild && area.firstChild.nodeType === 3) exec("formatBlock", "p");
+    countWords();
   });
+
+  const coarse = matchMedia("(pointer: coarse)").matches;
+  let saved = null, linkMode = false, selTimer = 0;
+  const selInArea = () => { const s = getSelection(); return s && s.rangeCount && !s.isCollapsed && area.contains(s.anchorNode) && area.contains(s.focusNode) ? s : null; };
+  const blockOf = () => { let n = getSelection().anchorNode; while (n && n !== area) { if (n.nodeType === 1 && /^(P|H2|H3|BLOCKQUOTE|LI|DIV)$/.test(n.tagName)) return n; n = n.parentNode; } return null; };
+  const hideBar = () => { fmt.hidden = true; linkMode = false; linkForm.hidden = true; tools.hidden = false; };
+  const syncState = () => {
+    $$("[data-cmd]", fmt).forEach(b => {
+      const c = b.dataset.cmd; let on = false;
+      try { on = c === "bold" || c === "italic" ? document.queryCommandState(c) : c === "ul" ? document.queryCommandState("insertUnorderedList") : c === "h2" ? (blockOf() || {}).tagName === "H2" : false; } catch { /* ignore */ }
+      b.classList.toggle("is-on", !!on);
+    });
+  };
+  function placeBar() {
+    const s = selInArea();
+    if (!s) { if (!linkMode) hideBar(); return; }
+    const r = s.getRangeAt(0).getBoundingClientRect();
+    if (!r.width && !r.height) return;
+    fmt.hidden = false;
+    const w = fmt.offsetWidth, h = fmt.offsetHeight, pad = 8, top0 = 70;
+    let left = Math.min(Math.max(pad, r.left + r.width / 2 - w / 2), innerWidth - w - pad);
+    let top = coarse ? r.bottom + 14 : r.top - h - 10;           // phones: below the text, clear of the native menu
+    if (top < top0) top = r.bottom + 10;
+    if (top + h > innerHeight - pad) top = Math.max(top0, r.top - h - 10);
+    fmt.style.left = left + "px"; fmt.style.top = top + "px";
+    if (!linkMode) syncState();
+  }
+  const schedule = (ms = 60) => { clearTimeout(selTimer); selTimer = setTimeout(placeBar, ms); };
+  ["mouseup", "keyup", "touchend", "dblclick"].forEach(ev => area.addEventListener(ev, () => schedule(ev === "touchend" ? 350 : 30)));
+  document.addEventListener("selectionchange", () => { if (editorActive && !linkMode) schedule(coarse ? 250 : 120); });
+  addEventListener("scroll", () => { if (!fmt.hidden && !linkMode) placeBar(); }, { passive: true });
+  area.addEventListener("blur", () => setTimeout(() => { if (!fmt.contains(document.activeElement) && !linkMode) hideBar(); }, 150));
+  ["mousedown", "pointerdown"].forEach(ev => tools.addEventListener(ev, e => { if (e.target.closest("button")) e.preventDefault(); }));   // keep the text selected
+
+  // A triple-click selects "to the start of the next paragraph"; pull the end back so only the chosen text is formatted.
+  const trimSel = () => {
+    const s = getSelection(); if (!s.rangeCount || s.isCollapsed) return;
+    const r = s.getRangeAt(0);
+    if (r.endOffset !== 0 || r.endContainer === r.startContainer) return;
+    const w = document.createTreeWalker(area, NodeFilter.SHOW_TEXT); let last = null, n;
+    while ((n = w.nextNode())) if (r.comparePoint(n, 0) === 0 && n.nodeValue.trim()) last = n;
+    if (last) { const nr = r.cloneRange(); nr.setEnd(last, last.nodeValue.length); s.removeAllRanges(); s.addRange(nr); }
+  };
+  const commands = {
+    bold: () => exec("bold"), italic: () => exec("italic"), ul: () => exec("insertUnorderedList"),
+    h2: () => exec("formatBlock", (blockOf() || {}).tagName === "H2" ? "p" : "h2"),
+    clear: () => { exec("removeFormat"); exec("unlink"); exec("formatBlock", "p"); const b = blockOf(); if (b) b.removeAttribute("class"); },
+    link: () => {
+      const s = selInArea(); if (!s) return;
+      saved = s.getRangeAt(0).cloneRange();
+      linkMode = true; tools.hidden = true; linkForm.hidden = false; urlIn.value = "https://"; placeBar();
+      setTimeout(() => { urlIn.focus(); urlIn.select(); }, 0);
+    }
+  };
+  tools.addEventListener("click", e => {
+    const btn = e.target.closest("button[data-cmd]"); if (!btn) return;
+    area.focus(); trimSel(); commands[btn.dataset.cmd](); countWords();
+    if (btn.dataset.cmd !== "link") schedule(0);
+  });
+  const endLink = () => { linkMode = false; linkForm.hidden = true; tools.hidden = false; };
+  const applyLink = () => {
+    const ok = safeUrl(urlIn.value.trim(), { allowMail: true, allowRelative: true });
+    if (!ok) { toast("That link isn't valid. Use an address starting with https://", true); urlIn.focus(); return; }
+    area.focus();
+    if (saved) { const s = getSelection(); s.removeAllRanges(); s.addRange(saved); }
+    exec("createLink", ok); endLink(); schedule(0);
+  };
+  linkForm.querySelector("[data-apply]").addEventListener("click", applyLink);
+  linkForm.querySelector("[data-cancel]").addEventListener("click", () => {
+    endLink(); area.focus();
+    if (saved) { const s = getSelection(); s.removeAllRanges(); s.addRange(saved); }
+    schedule(0);
+  });
+  urlIn.addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); applyLink(); }
+    if (e.key === "Escape") { e.preventDefault(); linkForm.querySelector("[data-cancel]").click(); }
+  });
+  area.addEventListener("keydown", e => { if (e.key === "Escape") hideBar(); });
+
   area.addEventListener("paste", e => {          // paste cleaned content only (Word / web pages bring a lot of junk)
     e.preventDefault();
     const html = e.clipboardData.getData("text/html"), text = e.clipboardData.getData("text/plain");
     if (html) exec("insertHTML", sanitizeHtml(html));
     else exec("insertHTML", esc(text).split(/\n{2,}/).map(p => `<p>${p.replace(/\n/g, "<br>")}</p>`).join(""));
+    countWords();
   });
-  const getContent = () => sanitizeHtml(rte.classList.contains("is-src") ? src.value : area.innerHTML);
+  // Text typed straight into an empty editor can sit outside any paragraph; wrap it so it is styled like the rest.
+  const getContent = () => {
+    const box = document.createElement("div");
+    box.innerHTML = sanitizeHtml(area.innerHTML);
+    let run = null;
+    for (const n of Array.from(box.childNodes)) {
+      const block = n.nodeType === 1 && /^(P|H2|H3|H4|UL|OL|BLOCKQUOTE|FIGURE|DIV|HR)$/.test(n.tagName);
+      if (block) { run = null; continue; }
+      if (n.nodeType === 3 && !n.nodeValue.trim() && !run) { n.remove(); continue; }
+      if (!run) { run = document.createElement("p"); box.insertBefore(run, n); }
+      run.appendChild(n);
+    }
+    Array.from(box.querySelectorAll("p")).forEach(p => { if (!p.textContent.trim() && !p.querySelector("img")) p.remove(); });
+    return box.innerHTML;
+  };
 
   /* --- image URL rows --- */
   const wrap = $("#imgs");
@@ -496,8 +567,9 @@ function renderEditor(id, fresh) {
     } catch (err) { toast("Couldn't save: " + esc(err && err.message ? err.message : "please try again"), true); }
     btn.disabled = false; btn.textContent = existing ? "Save Changes" : "Publish Article";
     if (!ok) return;
-    toast(existing ? `Changes saved. <a href="${articleUrl(esc(newId))}" target="_blank" rel="noopener">View article</a>`
-      : `Published as <strong>${esc(newId)}</strong>. <a href="${articleUrl(esc(newId))}" target="_blank" rel="noopener">View article</a>`);
+    const liveUrl = esc(articleUrl(existing ? existing : { id: newId, title: data.title }));
+    toast(existing ? `Changes saved. <a href="${liveUrl}" target="_blank" rel="noopener">View article</a>`
+      : `Published as <strong>${esc(newId)}</strong>. <a href="${liveUrl}" target="_blank" rel="noopener">View article</a>`);
     editorActive = false;
     location.hash = "#/articles";
   });

@@ -7,10 +7,21 @@
   <meta name="theme-color" content="#0c0c0e">
   <meta name="robots" content="noindex, follow">
   <title>404 Site is Not Found</title>
-  <link rel="icon" href="assets/img/logo-192.png">
-  <link rel="apple-touch-icon" href="assets/img/header-344.png">
-  <link rel="stylesheet" href="assets/css/style.css">
+  <link rel="icon" href="/assets/img/logo-192.png">
+  <link rel="apple-touch-icon" href="/assets/img/header-344.png">
+  <link rel="stylesheet" href="/assets/css/style.css">
   <script>document.documentElement.classList.add("js");</script>
+  <script>
+    /* Fallback router. Some hosts do not apply the rewrite rules for article links and serve this page instead.
+       Send those visitors to the real page right away (the address bar is tidied up again by the article page). */
+    (function () {
+      var path = location.pathname.replace(/\/+$/, "");
+      var article = /^\/blog\/articles?-2026\/(\d{2}-\d{2}-\d{3})(?:-[^\/]*)?$/i.exec(path);
+      var list = /^\/blog\/articles?-2026$/i.test(path);
+      var to = article ? "/blog/article.html?id=" + article[1] : list ? "/blog/" : "";
+      if (to) { document.documentElement.style.visibility = "hidden"; location.replace(to); }
+    })();
+  </script>
 
   <style>
     .error-page {
@@ -136,17 +147,17 @@
   <header class="site-header">
     <div class="wrap">
 
-      <a class="brand" href="index.html#top">
+      <a class="brand" href="/#top">
         <img
-          src="assets/img/logo-192.png"
+          src="/assets/img/logo-192.png"
           width="56"
           height="56"
-          alt="929 Fire Rescue logo"
+          alt="929 FIRE AND RESCUE VOLUNTEER - RADIO COMMUNICATION INC. logo"
         >
 
         <span class="brand__text">
           <span class="brand__name">
-            929 Fire and Rescue Volunteer and Radio Communication Inc.
+            929 FIRE AND RESCUE VOLUNTEER - RADIO COMMUNICATION INC.
           </span>
           <span class="brand__motto">
             “Save Lives and Properties”
@@ -165,10 +176,10 @@
       </button>
 
       <nav class="nav" id="site-nav" aria-label="Main navigation">
-        <a href="index.html#about">About</a>
-        <a href="index.html#volunteer">Volunteer</a>
-        <a href="index.html#contact">Contact</a>
-        <a class="nav__login" href="login/">Login</a>
+        <a href="/#about">About</a>
+        <a href="/#volunteer">Volunteer</a>
+        <a href="/#contact">Contact</a>
+        <a class="nav__login" href="/login/">Login</a>
       </nav>
 
     </div>
@@ -190,7 +201,7 @@
       </p>
 
       <div class="error-actions">
-        <a href="index.html" class="btn btn--primary">
+        <a href="/" class="btn btn--primary">
           <svg viewBox="0 0 24 24"
                fill="none"
                aria-hidden="true">
@@ -214,15 +225,15 @@
     <div class="wrap">
 
       <img
-        src="assets/img/logo-192.png"
+        src="/assets/img/logo-192.png"
         width="72"
         height="72"
         loading="lazy"
-        alt="929 Fire and Rescue logo"
+        alt="929 FIRE AND RESCUE VOLUNTEER - RADIO COMMUNICATION INC. logo"
       >
 
       <p class="org">
-        929 Fire and Rescue Volunteer and Radio Communication Inc.
+        929 FIRE AND RESCUE VOLUNTEER - RADIO COMMUNICATION INC.
       </p>
 
       <p class="motto">
@@ -230,15 +241,15 @@
       </p>
 
       <nav class="footer-links" aria-label="Footer">
-        <a href="404.html#top">Back to top</a>
-        <a href="index.html#about">About</a>
-        <a href="index.html#volunteer">Volunteer</a>
-        <a href="index.html#contact">Contact</a>
-        <a href="app.html">Download App</a>
+        <a href="#top">Back to top</a>
+        <a href="/#about">About</a>
+        <a href="/#volunteer">Volunteer</a>
+        <a href="/#contact">Contact</a>
+        <a href="/app.html">Download App</a>
       </nav>
 
       <p class="copyright">
-        © 2026 929 Fire and Rescue Volunteer and Radio Communication Incorporated.
+        © 2026 929 FIRE AND RESCUE VOLUNTEER - RADIO COMMUNICATION INC.
         All rights reserved.
       </p>
 
@@ -246,7 +257,7 @@
   </footer>
 
   <!-- Existing Website JavaScript -->
-  <script src="assets/js/main.js" defer></script>
+  <script src="/assets/js/main.js" defer></script>
 
 </body>
 </html>

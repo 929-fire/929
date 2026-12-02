@@ -62,6 +62,17 @@ export async function nextArticleId(dateStr) {
 }
 
 const clip = (s, n) => String(s ?? "").slice(0, n);
+
+// Short, readable URL slug built from the title, e.g. "Fire Safety Seminar 2026" -> "fire-safety-seminar-2026".
+export function slugify(title) {
+  const base = String(title || "").normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
+    .replace(/&/g, " and ").replace(/['’`]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  if (base.length <= 40) return base;
+  const cut = base.slice(0, 40);
+  const at = cut.lastIndexOf("-");
+  return (at > 15 ? cut.slice(0, at) : cut).replace(/-+$/, "");
+}
+
 function articleRecord(d) {
   return {
     category: clip(d.category, 60),
@@ -78,7 +89,7 @@ function articleRecord(d) {
 export async function createArticle(d) {
   const id = await nextArticleId(d.publishDate);
   const now = Date.now();
-  await set(ref(db, `articles/${id}`), { ...articleRecord(d), id, status: "published", createdAt: now, updatedAt: now, createdBy: clip(d.createdBy, 120) });
+  await set(ref(db, `articles/${id}`), { ...articleRecord(d), id, slug: slugify(d.title), status: "published", createdAt: now, updatedAt: now, createdBy: clip(d.createdBy, 120) });
   return id;
 }
 
@@ -158,5 +169,14 @@ export function formatDate(iso) {
   if (!m) return iso || "";
   return new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
 }
-export const articleUrl = id => `/blog/article-2026/${id}`;
-export const siteArticleUrl = id => `https://929fire.org/blog/article-2026/${id}`;
+// Public article address:  /blog/article-2026/MM-DD-XXX-short-title
+// Only the leading MM-DD-XXX number identifies the article; the title part is for readability, so a link
+// still works if the title is edited later or the slug is left off.
+export const ARTICLE_ID_RE = /^(\d{2}-\d{2}-\d{3})(?:-.*)?$/;
+export const articleUrl = (idOrArticle, title) => {
+  const a = typeof idOrArticle === "object" && idOrArticle ? idOrArticle : { id: idOrArticle, title };
+  const slug = a.slug || slugify(a.title);
+  return `/blog/article-2026/${a.id}${slug ? "-" + slug : ""}`;
+};
+// Full address for sharing. Built from the address the site is actually opened on, so it is correct on any domain.
+export const siteArticleUrl = (idOrArticle, title) => `${location.origin}${articleUrl(idOrArticle, title)}`;

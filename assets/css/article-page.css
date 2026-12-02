@@ -256,3 +256,7 @@
 #article-content figure img { width: 100%; border-radius: 18px; }
 #article-content figcaption { font-size: .82rem; color: var(--muted); margin-top: 12px; text-align: center; }
 #article-content { overflow-wrap: anywhere; }
+
+/* "All Articles" button: keep white text on the dark button */
+.article-end .btn--dark { color: #fff; }
+.article-end .btn--dark:hover { color: #fff; }

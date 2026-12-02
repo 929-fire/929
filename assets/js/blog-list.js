@@ -14,7 +14,7 @@ watchArticles(list => {
     const img = a.images[0] && safeUrl(a.images[0].url);
     const blurb = a.subtitle || (a.content || "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 180);
     return `
-      <a class="post" href="${articleUrl(escapeHtml(a.id))}">
+      <a class="post" href="${escapeHtml(articleUrl(a))}">
         <div class="post__img ${img ? "" : "is-empty"}" ${img ? `style="background-image:url('${escapeHtml(encodeURI(img).replace(/'/g, "%27"))}')"` : ""}>
           ${img ? "" : '<img src="/assets/img/logo-192.png" alt="">'}
           ${a.category ? `<span class="post__tag">${escapeHtml(a.category)}</span>` : ""}

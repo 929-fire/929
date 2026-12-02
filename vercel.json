@@ -1,9 +1,9 @@
 {
   "cleanUrls": true,
   "rewrites": [
-    { "source": "/blog/article-2026/:id(\\d{2}-\\d{2}-\\d{3})", "destination": "/blog/article.html" },
-    { "source": "/blog/articles-2026/:id(\\d{2}-\\d{2}-\\d{3})", "destination": "/blog/article.html" },
     { "source": "/blog/article-2026", "destination": "/blog/index.html" },
-    { "source": "/blog/articles-2026", "destination": "/blog/index.html" }
+    { "source": "/blog/articles-2026", "destination": "/blog/index.html" },
+    { "source": "/blog/article-2026/:slug", "destination": "/blog/article.html" },
+    { "source": "/blog/articles-2026/:slug", "destination": "/blog/article.html" }
   ]
 }

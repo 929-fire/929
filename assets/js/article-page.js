@@ -1,26 +1,30 @@
 import {
   watchArticle, watchComments, watchRatings, addComment, setRating, summarize,
-  formatDate, CONFIG
+  formatDate, articleUrl, ARTICLE_ID_RE, CONFIG
 } from "./db.js";
 import { sanitizeHtml, escapeHtml, safeUrl } from "./sanitize.js";
 
 const root = document.getElementById("article-root");
 const ID_RE = /^\d{2}-\d{2}-\d{3}$/;
 
-const lastSeg = location.pathname.replace(/\/+$/, "").split("/").pop().replace(/\.html$/, "");
-const articleId = ID_RE.test(lastSeg) ? lastSeg : (new URLSearchParams(location.search).get("id") || "");
+// The article is identified by the MM-DD-XXX number at the start of the last path segment
+// (/blog/article-2026/11-25-001-fire-safety-seminar), or by ?id=11-25-001 as a fallback.
+const lastSeg = decodeURIComponent(location.pathname.replace(/\/+$/, "").split("/").pop() || "").replace(/\.html$/, "");
+const fromPath = (ARTICLE_ID_RE.exec(lastSeg) || [])[1];
+const articleId = fromPath || (new URLSearchParams(location.search).get("id") || "").trim();
 
-const crumbsBase = `<a href="/">Home</a> <span>/</span> <a href="/blog">Blog</a> <span>/</span> <a href="/blog/article-2026">Articles 2026</a>`;
+const ORG = "929 FIRE AND RESCUE VOLUNTEER - RADIO COMMUNICATION INC.";
+const crumbsBase = `<a href="/">Home</a> <span>/</span> <a href="/blog/">Blog</a> <span>/</span> <a href="/blog/">Articles 2026</a>`;
 
 function showState(title, text) {
-  document.title = `${title} | 929 Fire Rescue Volunteer and Radio Communication Incorporated`;
+  document.title = `${title} | ${ORG}`;
   root.innerHTML = `
     <header class="article-hero no-gallery"><div class="article-wrap">
       <nav class="crumbs" aria-label="Breadcrumb">${crumbsBase}</nav>
       <h1 class="article-title" style="font-size:clamp(1.8rem,4.5vw,3rem)">${escapeHtml(title)}</h1>
     </div></header>
     <div class="state-box"><p>${escapeHtml(text)}</p>
-      <a class="btn btn--primary" href="/blog/article-2026">Browse all articles</a></div>`;
+      <a class="btn btn--primary" href="/blog/">Browse all articles</a></div>`;
 }
 
 if (!ID_RE.test(articleId)) {
@@ -56,9 +60,15 @@ function render(a) {
   const avatar = a.authorAvatar && /^\/[^/]/.test(a.authorAvatar) ? a.authorAvatar : "/assets/img/logo-192.png";
   const title = a.title || "Untitled";
 
-  document.title = `${title} | 929 Fire Rescue Volunteer and Radio Communication Incorporated`;
+  document.title = `${title} | ${ORG}`;
   const plain = (a.subtitle || (a.content || "").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim().slice(0, 200);
   setMeta('meta[name="description"]', plain);
+
+  // Show the short, readable address in the browser bar (also when opened through the ?id= fallback).
+  try {
+    const want = articleUrl(a);
+    if (location.pathname !== want) history.replaceState(null, "", want + location.hash);
+  } catch { /* not critical */ }
 
   const pad = n => String(n).padStart(2, "0");
   root.innerHTML = `
@@ -112,7 +122,7 @@ function render(a) {
       <div class="article-body"><div class="article-wrap">
         <div id="article-content">${sanitizeHtml(a.content)}</div>
         <div class="article-end">
-          <a class="btn btn--dark" href="/blog/article-2026">← All Articles</a>
+          <a class="btn btn--dark" href="/blog/">← All Articles</a>
           <a class="btn btn--primary" style="color:#fff" href="/#contact">Contact Us</a>
         </div>
       </div></div>

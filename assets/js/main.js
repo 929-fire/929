@@ -1,4 +1,4 @@
-/* 929 Fire Rescue Volunteer and Radio Communication Incorporated
+/* 929 FIRE AND RESCUE VOLUNTEER - RADIO COMMUNICATION INC.
    Shared behaviour: responsive navigation, PH clock, modals, consent,
    reveal-on-scroll and accessible interaction handling.
    Lightweight, defensive and progressively enhanced. */
